@@ -10,7 +10,7 @@ from app.models.catalog import (  # noqa: F401
 from app.models.ticket import (  # noqa: F401
     IdempotencyKey, SatisfactionRating, SLATracking, Ticket, TicketAssignment, TicketAttachment, TicketAttachmentBlob,
     TicketComment,
-    TicketErpDetail, TicketHistory, TicketRelationship, TicketSequence, TicketUserFlag, TicketWatcher,
+    TicketErpDetail, TicketHistory, TicketRelationship, TicketSequence, TicketUserFlag, TicketWatcher, UploadChunk,
 )
 from app.models.task import (Task, TaskAssignee, TaskAttachment, TaskAttachmentBlob, TaskEvent,  # noqa: F401
                              TaskRead)

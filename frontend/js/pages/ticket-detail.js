@@ -1,5 +1,5 @@
 import { api } from "../api.js";
-import { openViewer, downloadFile, loadThumbs, isPdf } from "../viewer.js";
+import { openViewer, downloadFile, loadThumbs, isImage, isPdf } from "../viewer.js";
 import { readClipboardFiles, onPasteFiles } from "../paste.js";
 import { slaCard } from "../sla-ui.js";
 import { state, catalog, supportGroups, can } from "../state.js";
@@ -27,6 +27,16 @@ const QUICK_REPLIES = [
 const STEPS = ["Submitted", "Assigned", "In progress", "Resolved", "Closed"];
 const STEP_OF = { NEW: 0, SUBMITTED: 0, TRIAGED: 0, ASSIGNED: 1, IN_PROGRESS: 2, PENDING_EMPLOYEE: 2, PENDING_APPROVAL: 2,
   PENDING_VENDOR: 2, PENDING_CHANGE: 2, REOPENED: 2, RESOLVED: 3, CLOSED: 4 };
+
+const fileExt = (a) => (/\.([a-z0-9]{2,5})$/i.exec(a.original_name || "")?.[1] || "").toUpperCase();
+const fileKind = (a) => {
+  const e = fileExt(a);
+  if (isPdf(a)) return "pdf doc";
+  if (["XLSX", "XLS", "CSV"].includes(e)) return "xls doc";
+  if (["DOCX", "DOC"].includes(e)) return "word doc";
+  if (["PPTX", "PPT"].includes(e)) return "ppt doc";
+  return "";
+};
 
 export async function render(view, [number], query = {}) {
   let t, comments, history, attachments, tab = "conversation", composeInternal = false;
@@ -267,7 +277,7 @@ export async function render(view, [number], query = {}) {
     return html`<div class="card" id="att-card"><div class="card-head"><h2>Attachments</h2><span class="hint">${attachments.length}</span></div>
       <div class="card-body">${attachments.length ? html`<div class="att-grid">${attachments.map((a, k) => html`<div class="att-tile">
           <button class="att-prev" data-view="${k}" title="View ${a.original_name}">
-            <span class="att-thumb ${isPdf(a) ? "pdf" : ""}" data-thumb="${a.id}">${icon(isPdf(a) ? "file" : "image")}</span>
+            <span class="att-thumb ${fileKind(a)}" data-ext="${fileExt(a)}" data-thumb="${a.id}">${icon(isImage(a) ? "image" : "file")}</span>
             <span class="att-eye"><span>${icon("eye")} View</span></span></button>
           <div class="att-info"><span class="att-name" title="${a.original_name}">${a.original_name}</span>
             <span class="att-sub">${fileSize(a.size_bytes)} · ${a.uploader.full_name}</span>
@@ -278,9 +288,9 @@ export async function render(view, [number], query = {}) {
             ${t.can_work ? html`<button class="danger" data-del="${k}" title="Delete (IT only)">${icon("trash")}</button>` : ""}</div>
         </div>`)}</div>` :
         html`<p class="muted small">No files attached.</p>`}
-      ${canAdd ? html`<div class="drop-row" style="margin-top:12px"><div class="dropzone" id="up" tabindex="0" role="button">${icon("clip")} Add an image or PDF</div>
+      ${canAdd ? html`<div class="drop-row" style="margin-top:12px"><div class="dropzone" id="up" tabindex="0" role="button">${icon("clip")} Add a file (image, PDF, Excel, Word, PPT)</div>
         <button type="button" class="btn paste-btn" id="paste" title="Paste a screenshot or copied image (or press Ctrl+V)">${icon("clipboard")} Paste</button></div>
-        <input type="file" id="upf" hidden accept="image/*,.heic,.heif,.pdf">` : ""}
+        <input type="file" id="upf" hidden accept="image/*,.heic,.heif,.pdf,.xlsx,.xls,.csv,.docx,.doc,.pptx,.ppt">` : ""}
       ${attachments.length ? html`<p class="muted small" style="margin:10px 0 0">${icon("lock")} Files open inside the service desk and are only available to signed-in users who can see this ticket.</p>` : ""}</div></div>`;
   }
 
@@ -350,9 +360,8 @@ export async function render(view, [number], query = {}) {
       const send = async (list, msg) => {
         let ok = 0;
         for (const f of list) {
-          const fd = new FormData(); fd.append("file", f);
-          if (composeInternal && t.can_work) fd.append("is_internal", "true");
-          try { await api.upload(`/tickets/${number}/attachments`, fd); ok++; } catch (ex) { errorToast(ex); }
+          try { await api.uploadFile(`/tickets/${number}/attachments`, f, composeInternal && t.can_work ? { is_internal: "true" } : {}); ok++; }
+          catch (ex) { errorToast(ex); }
         }
         if (ok) await reload(msg || (ok > 1 ? `${ok} files attached.` : "File attached."));
       };

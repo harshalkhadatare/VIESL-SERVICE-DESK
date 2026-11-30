@@ -67,7 +67,7 @@ Employees sign in with their **Employee ID** and password. Email addresses can't
 
 ### IT Service Desk (ticketing)
 - **Two support desks:** **IT** (hardware, network, email, printers and so on) and **ERP-IT** (ERP issues, Bin Code requests, user accounts and access). Employees pick IT, ERP-IT or Both, then a category and subcategory.
-- **Smart ticket form:** extra ERP fields appear for ERP categories. Priority comes from an impact × urgency matrix. The form warns about possible duplicates, suggests knowledge-base articles, and takes attachments (images and PDF).
+- **Smart ticket form:** extra ERP fields appear for ERP categories. Priority comes from an impact × urgency matrix. The form warns about possible duplicates, suggests knowledge-base articles, and takes attachments up to 10 MB each: images, PDF, Excel (XLSX, XLS, CSV), Word and PowerPoint. Files over 3 MB are sent and fetched in 3 MB pieces, because Vercel refuses requests and responses over 4.5 MB.
 - **Automatic routing:** a rules engine sends each ticket to the right support group using round-robin or least-loaded assignment. Admins can reassign from the ⋮ menu on any ticket row.
 - **Full lifecycle:** status transitions are configured in the database. Some changes need a reason. Resolution and closure are separate steps, with a reopen window and cancel.
 - **Conversation:** public replies and private internal notes, the complete change history, and related or duplicate ticket links. Related tickets are shown at the top of *Details*. Employees can rate the service.
@@ -173,7 +173,7 @@ vision-servicedesk/
 │   │   ├── services/         # Business logic: tickets, tasks, SLA, routing, access, notifications, exports
 │   │   ├── seed.py           # Roles, permissions, categories, demo data
 │   │   └── main.py
-│   ├── alembic/versions/     # Migrations 0001 … 0018
+│   ├── alembic/versions/     # Migrations 0001 … 0019
 │   ├── tests/                # pytest suite
 │   └── requirements*.txt
 ├── frontend/

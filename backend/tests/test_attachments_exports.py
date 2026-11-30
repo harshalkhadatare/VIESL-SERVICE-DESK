@@ -61,19 +61,27 @@ def test_internal_attachment_hidden_from_requester(client):
     assert client.get(f"{API}/{t['number']}/attachments/{aid}", headers=auth("employee")).status_code == 404
 
 
-def test_only_images_and_pdf_allowed(client):
+def test_images_pdf_and_office_files_allowed(client):
     t = make_ticket(client)
     n = t["number"]
     ok = {"photo.jpg": b"\xff\xd8\xff\xe0" + b"0" * 40, "scan.pdf": b"%PDF-1.7\n" + b"0" * 40,
           "anim.gif": b"GIF89a" + b"0" * 40, "pic.webp": b"RIFF\x00\x00\x00\x00WEBPVP8 " + b"0" * 40,
           "bitmap.bmp": b"BM" + b"0" * 40, "page.tiff": b"II*\x00" + b"0" * 40,
-          "phone.heic": b"\x00\x00\x00\x18ftypheic" + b"0" * 40}
+          "phone.heic": b"\x00\x00\x00\x18ftypheic" + b"0" * 40,
+          "sheet.xlsx": b"PK\x03\x04" + b"0" * 40, "old.xls": b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"0" * 40,
+          "data.csv": "Item,Qty\nKey,1\nTerm\u00e9,2\n".encode(), "letter.docx": b"PK\x03\x04" + b"0" * 40,
+          "old.doc": b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"0" * 40, "deck.pptx": b"PK\x03\x04" + b"0" * 40,
+          "old.ppt": b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"0" * 40}
     for name, data in ok.items():
         assert upload(client, "employee", n, name, data).status_code == 201, name
-    for name, data in {"notes.txt": b"hello", "sheet.xlsx": b"PK\x03\x04", "doc.docx": b"PK\x03\x04",
-                       "logo.svg": b"<svg onload=alert(1)>", "data.csv": b"a,b"}.items():
+    for name, data in {"notes.txt": b"hello", "logo.svg": b"<svg onload=alert(1)>", "macro.xlsm": b"PK\x03\x04",
+                       "run.exe": b"MZ" + b"0" * 40}.items():
         r = upload(client, "employee", n, name, data)
-        assert r.status_code == 422 and "images" in r.json()["error"]["message"], name
+        assert r.status_code == 422 and "can't be attached" in r.json()["error"]["message"], name
+    # a program renamed to look like a document is refused
+    for name, data in {"fake.docx": b"MZ\x90\x00" + b"0" * 40, "fake.csv": b"MZ\x90\x00\x03\x00" + b"0" * 40}.items():
+        r = upload(client, "employee", n, name, data)
+        assert r.status_code == 422 and "does not match" in r.json()["error"]["message"], name
 
 
 def test_export_requires_admin_and_neutralises_formulas(client):

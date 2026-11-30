@@ -1220,7 +1220,10 @@ html[data-mode="dark"] .desk-badge.both { background: rgba(24,162,156,.2); color
 .att-thumb { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
 .att-thumb svg { width: 30px; height: 30px; }
 .att-thumb.pdf { color: #C2410C; }
-.att-thumb.pdf::after { content: "PDF"; position: absolute; bottom: 12px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; }
+.att-thumb.doc::after { content: attr(data-ext); position: absolute; bottom: 12px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; }
+.att-thumb.xls { color: #15803D; }
+.att-thumb.word { color: #1D4ED8; }
+.att-thumb.ppt { color: #C2410C; }
 .att-thumb.has-img img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; object-fit: cover; }
 .att-prev .att-eye { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(7, 26, 51, .45); color: #fff;
   opacity: 0; transition: opacity .15s; font-size: 12.5px; font-weight: 600; }

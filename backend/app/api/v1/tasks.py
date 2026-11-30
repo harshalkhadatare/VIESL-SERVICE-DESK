@@ -3,7 +3,7 @@ from datetime import datetime
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -288,8 +288,11 @@ def list_attachments(number: str, p: Principal = Depends(get_principal), db: Ses
 
 
 @router.post("/{number}/attachments", status_code=201)
-async def upload_attachment(number: str, file: UploadFile = File(...), p: Principal = Depends(get_principal),
-                            db: Session = Depends(get_db)):
+async def upload_attachment(number: str, file: UploadFile | None = File(None),
+                            upload_id: str | None = Form(None, max_length=32),
+                            filename: str | None = Form(None, max_length=255),
+                            p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Send the file itself, or (files over 3 MB) upload_id + filename after sending the pieces to /uploads/chunk."""
     from app.services.attachments import MAX_FILES_PER_TASK, TASK_ALLOWED, store_upload
     from app.services.audit import audit_p
     t = svc.get_task(db, p, number)
@@ -298,6 +301,9 @@ async def upload_attachment(number: str, file: UploadFile = File(...), p: Princi
     n = db.scalar(select(func.count()).select_from(TaskAttachment).where(TaskAttachment.task_id == t.id))
     if n >= MAX_FILES_PER_TASK:
         raise BusinessRuleError(f"A task can have at most {MAX_FILES_PER_TASK} files.")
+    if file is None:
+        from app.services.attachments import assemble_chunks
+        file = assemble_chunks(db, p.id, upload_id or "", filename or "")
     meta = await store_upload(file, TASK_ALLOWED)
     data = meta.pop("data", None)
     a = svc.add_attachment(db, p, t, meta, data)
@@ -310,11 +316,11 @@ async def upload_attachment(number: str, file: UploadFile = File(...), p: Princi
 
 @router.get("/{number}/attachments/{attachment_id}")
 def download_attachment(number: str, attachment_id: int, mode: Literal["view", "download"] = Query("download"),
+                        range_header: str | None = Header(None, alias="Range"),
                         p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     from urllib.parse import quote
 
     from fastapi import Response
-    from fastapi.responses import FileResponse
 
     from app.services.attachments import path_for
     from app.services.audit import audit_p
@@ -328,16 +334,16 @@ def download_attachment(number: str, attachment_id: int, mode: Literal["view", "
         blob = db.get(TaskAttachmentBlob, a.id)
         if blob is None:
             raise NotFound("The file is missing from storage.")
-    audit_p(db, p, "task.attachment_view" if mode == "view" else "task.attachment_download",
-            entity_type="task", entity_id=t.number, detail={"attachment_id": a.id, "file": a.original_name})
-    db.commit()
-    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"}
+    if not range_header or range_header.strip().startswith("bytes=0-"):   # log once per file, not per piece
+        audit_p(db, p, "task.attachment_view" if mode == "view" else "task.attachment_download",
+                entity_type="task", entity_id=t.number, detail={"attachment_id": a.id, "file": a.original_name})
+        db.commit()
+    from app.services.attachments import ranged
     disposition = "inline" if mode == "view" else "attachment"
-    if blob is not None:
-        headers["Content-Disposition"] = f"{disposition}; filename*=UTF-8''{quote(a.original_name)}"
-        return Response(content=blob.data, media_type=a.content_type, headers=headers)
-    return FileResponse(path, media_type=a.content_type, filename=a.original_name,
-                        content_disposition_type=disposition, headers=headers)
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",
+               "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(a.original_name)}"}
+    status, body, extra = ranged(blob.data if blob is not None else path.read_bytes(), range_header)
+    return Response(content=body, status_code=status, media_type=a.content_type, headers={**headers, **extra})
 
 
 @router.delete("/{number}/attachments/{attachment_id}", status_code=204)

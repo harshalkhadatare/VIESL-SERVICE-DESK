@@ -4,7 +4,7 @@ import { $, $$, html, mount, icon, debounce, busy, toast, errorToast, showFieldE
 import { readClipboardFiles, onPasteFiles } from "../paste.js";
 
 const IS_MD = () => !!state.me?.roles?.includes("top_management");   // the Managing Director's tickets are private
-const ALLOWED = ".png,.jpg,.jpeg,.gif,.webp,.bmp,.tif,.tiff,.heic,.heif,.pdf";
+const ALLOWED = ".png,.jpg,.jpeg,.gif,.webp,.bmp,.tif,.tiff,.heic,.heif,.pdf,.xlsx,.xls,.csv,.docx,.doc,.pptx,.ppt";
 
 // Pre-filled starting points for the "Quick help" tiles on the home page (#/tickets/new?quick=…)
 const QUICK_TEMPLATES = {
@@ -92,7 +92,7 @@ export async function render(view, _params = [], query = {}) {
                 <textarea name="description" rows="5" maxlength="8000" required placeholder="What happened? When did it start? Who else is affected?"></textarea>
                 <div class="help"><span id="desc-count">0</span> / 8000</div></label>
               <div class="field"><span class="lbl">Screenshots or PDF <span class="muted" style="font-weight:400">(optional)</span></span>
-                <div class="drop-row"><div class="dropzone" id="drop" tabindex="0" role="button">${icon("clip")} Drop files here or <u>browse</u> · up to ${MAX_MB} MB each · images and PDF only</div>
+                <div class="drop-row"><div class="dropzone" id="drop" tabindex="0" role="button">${icon("clip")} Drop files here or <u>browse</u> · up to ${MAX_MB} MB each · images, PDF, Excel, CSV, Word, PowerPoint</div>
                   <button type="button" class="btn paste-btn" id="paste" title="Paste a screenshot or copied image (or press Ctrl+V)">${icon("clipboard")} Paste</button></div>
                 <div class="help">Tip: take a screenshot (Win + Shift + S) and press <b>Ctrl + V</b> anywhere on this page.</div>
                 <input type="file" id="file" multiple accept="image/*,${ALLOWED}" hidden>
@@ -213,7 +213,7 @@ export async function render(view, _params = [], query = {}) {
   const addFiles = (list) => {
     for (const f of list) {
       const ext = "." + f.name.split(".").pop().toLowerCase();
-      if (!ALLOWED.split(",").includes(ext)) { toast(`${f.name}: only images and PDF files can be attached`, "err"); continue; }
+      if (!ALLOWED.split(",").includes(ext)) { toast(`${f.name}: only images, PDF, Excel, CSV, Word and PowerPoint files can be attached`, "err"); continue; }
       if (f.size > MAX_MB * 1048576) { toast(`${f.name}: larger than ${MAX_MB} MB`, "err"); continue; }
       if (files.length >= 5) { toast("Attach up to 5 files here; add more from the ticket page.", "info"); break; }
       files.push(f);
@@ -265,8 +265,7 @@ export async function render(view, _params = [], query = {}) {
       const t = await api.post("/tickets", body, { headers: { "Idempotency-Key": idemKey } });
       let failed = 0;
       for (const f of files) {
-        const fd = new FormData(); fd.append("file", f);
-        try { await api.upload(`/tickets/${t.number}/attachments`, fd); } catch { failed++; }
+        try { await api.uploadFile(`/tickets/${t.number}/attachments`, f); } catch { failed++; }
       }
       confirmation(view, t, failed);
     } catch (ex) {

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, get_principal, require
 from app.core.database import get_db
-from app.core.errors import BusinessRuleError, NotFound
+from app.core.errors import BusinessRuleError, Forbidden, NotFound
 from app.core.config import get_settings
 from app.models import (
     AuditLog, Category, KnowledgeArticle, Notification, RefreshToken, Role, Ticket, User, UserRole, utcnow,
@@ -348,6 +348,34 @@ def users_template(p: Principal = Depends(require("user.manage")), db: Session =
     return Response(content=data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": 'attachment; filename="Users_Upload_Template.xlsx"',
                              "Cache-Control": "no-store"})
+
+
+@router.post("/uploads/chunk", status_code=204, tags=["Attachments"])
+async def upload_chunk(upload_id: str = Form(..., pattern="^[0-9a-f]{32}$"), index: int = Form(..., ge=0, le=40),
+                       part: UploadFile = File(...), p: Principal = Depends(get_principal),
+                       db: Session = Depends(get_db)):
+    """One piece (max 3 MB) of a bigger file. The browser sends the pieces in order, then attaches the file with
+    upload_id instead of the file itself. Pieces belong to the person who sent them."""
+    from datetime import timedelta
+
+    from sqlalchemy import delete
+
+    from app.models import UploadChunk
+    from app.services.attachments import CHUNK_BYTES
+    limit = get_settings().max_upload_mb * 1024 * 1024
+    if index * CHUNK_BYTES >= limit:
+        raise BusinessRuleError(f"File exceeds the {get_settings().max_upload_mb} MB limit.")
+    data = await part.read(CHUNK_BYTES + 1)
+    if not data or len(data) > CHUNK_BYTES:
+        raise BusinessRuleError("Invalid file piece.")
+    owner = db.scalar(select(UploadChunk.user_id).where(UploadChunk.upload_id == upload_id).limit(1))
+    if owner is not None and owner != p.id:
+        raise Forbidden("This upload belongs to someone else.")
+    db.execute(delete(UploadChunk).where(UploadChunk.created_at < utcnow() - timedelta(days=1)))   # abandoned
+    db.execute(delete(UploadChunk).where(UploadChunk.upload_id == upload_id, UploadChunk.idx == index))
+    db.add(UploadChunk(upload_id=upload_id, user_id=p.id, idx=index, data=data))
+    db.commit()
+    return Response(status_code=204)
 
 
 @router.get("/admin/users/export.xlsx", tags=["Administration"])

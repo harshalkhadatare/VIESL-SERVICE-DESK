@@ -158,6 +158,19 @@ class TicketAttachmentBlob(Base):
     data: Mapped[bytes] = mapped_column(LargeBinary().with_variant(mssql.VARBINARY("max"), "mssql"), nullable=False)
 
 
+class UploadChunk(Base):
+    """One piece of a file being uploaded in parts (the host refuses requests over 4.5 MB). Joined and deleted
+    as soon as the file is attached; pieces left over from an abandoned upload are removed after a day."""
+    __tablename__ = "upload_chunks"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    upload_id: Mapped[str] = mapped_column(Unicode(32), nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    idx: Mapped[int] = mapped_column(Integer, nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary().with_variant(mssql.VARBINARY("max"), "mssql"), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    __table_args__ = (UniqueConstraint("upload_id", "idx", name="uq_upload_chunk"),)
+
+
 class TicketHistory(Base):
     __tablename__ = "ticket_history"
     __table_args__ = (Index("ix_ticket_history_ticket", "ticket_id", "created_at"),)

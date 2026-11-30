@@ -784,8 +784,7 @@ export async function renderNew(view) {
         due_at: noDl ? null : toIso(v.due_date, v.due_time), priority, category: v.category || null, requires_approval: !!v.requires_approval });
       let failed = 0;
       for (const file of pending) {
-        const fd = new FormData(); fd.append("file", file);
-        try { await api.upload(`/tasks/${t.number}/attachments`, fd); } catch (ex) { failed++; errorToast(ex); }
+        try { await api.uploadFile(`/tasks/${t.number}/attachments`, file); } catch (ex) { failed++; errorToast(ex); }
       }
       toast(`Task ${t.number} assigned to ${people.length > 1 ? `${people.length} people` : people[0].name}.`
         + (pending.length ? ` ${pending.length - failed} file${pending.length - failed === 1 ? "" : "s"} attached.` : ""));
@@ -816,7 +815,7 @@ function dayName(v) {
   return same(d, t) ? "Today" : same(d, y) ? "Yesterday" : d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 }
 
-const FILE_ACCEPT = "image/*,.heic,.heif,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx";
+const FILE_ACCEPT = "image/*,.heic,.heif,.pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx";
 const fileIcon = (a) => (isImage(a) ? "image" : "file");
 const extOf = (a) => (a.original_name.split(".").pop() || "").toUpperCase();
 
@@ -957,8 +956,7 @@ export async function renderDetail(view, [number], query = {}) {
     if (!t.can.attach) return toast("Files can't be added to this task.", "info");
     let ok = 0;
     for (const f of list) {
-      const fd = new FormData(); fd.append("file", f);
-      try { await api.upload(`/tasks/${number}/attachments`, fd); ok++; } catch (ex) { errorToast(ex); }
+      try { await api.uploadFile(`/tasks/${number}/attachments`, f); ok++; } catch (ex) { errorToast(ex); }
     }
     if (ok) await reload(msg || (ok > 1 ? `${ok} files added.` : "File added."));
   }

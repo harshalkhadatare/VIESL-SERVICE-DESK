@@ -169,11 +169,18 @@ export function openViewer({ number, files, index = 0, canDelete = false, onDele
     $("#vw-zoom", wrap).hidden = !(isImage(cur) || isPdf(cur));
     $$(".vw-nav", wrap).forEach((b) => { b.hidden = files.length < 2; });
     $("[data-a=print]", wrap).hidden = !(isImage(cur) || isPdf(cur));
+    const tab = $("[data-a=tab]", wrap); if (tab) tab.hidden = !(isImage(cur) || isPdf(cur));
     const del = $("[data-a=del]", wrap);
     if (del) del.hidden = typeof canDelete === "function" ? !canDelete(cur) : !canDelete;
     mount(stage, html`<div class="vw-loading"><span class="spinner"></span>Opening ${cur.original_name}…</div>`);
     strip();
     const want = cur;
+    if (!isImage(cur) && !isPdf(cur)) {   // Excel, Word, PowerPoint, CSV, HEIC: nothing to draw — offer the download
+      mount(stage, html`<div class="vw-msg">${icon("file")}<b>No preview for this file type</b>
+        <span>${cur.original_name} (${fileSize(cur.size_bytes)}) opens in Excel, Word, PowerPoint or your photo app. Download it to open it.</span>
+        <button class="btn primary" data-a="dl">${icon("download")} Download</button></div>`);
+      return;
+    }
     let blob;
     try { blob = await fileBlob(number, cur); } catch (e) {
       if (want !== cur) return;

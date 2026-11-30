@@ -5,7 +5,7 @@ from typing import Literal
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, Header, Query, Response, UploadFile
-from fastapi.responses import FileResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -453,8 +453,11 @@ def _attachments(db: Session, p: Principal, t: Ticket):
 
 
 @router.post("/{number}/attachments", response_model=AttachmentOut, status_code=201)
-async def upload_attachment(number: str, file: UploadFile = File(...), is_internal: bool = Form(False),
+async def upload_attachment(number: str, file: UploadFile | None = File(None), is_internal: bool = Form(False),
+                            upload_id: str | None = Form(None, max_length=32),
+                            filename: str | None = Form(None, max_length=255),
                             p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Send the file itself, or (files over 3 MB) upload_id + filename after sending the pieces to /uploads/chunk."""
     t = get_visible_ticket(db, p, number)
     staff = can_work_ticket(p, t)
     if not (staff or is_requester(p, t)):
@@ -466,6 +469,9 @@ async def upload_attachment(number: str, file: UploadFile = File(...), is_intern
     n = db.scalar(select(func.count()).select_from(TicketAttachment).where(TicketAttachment.ticket_id == t.id))
     if n >= MAX_FILES_PER_TICKET:
         raise BusinessRuleError(f"A ticket can have at most {MAX_FILES_PER_TICKET} attachments.")
+    if file is None:
+        from app.services.attachments import assemble_chunks
+        file = assemble_chunks(db, p.id, upload_id or "", filename or "")
     meta = await store_upload(file)
     data = meta.pop("data", None)
     a = TicketAttachment(ticket_id=t.id, uploaded_by=p.id, is_internal=is_internal, **meta)
@@ -488,6 +494,7 @@ async def upload_attachment(number: str, file: UploadFile = File(...), is_intern
 @router.get("/{number}/attachments/{attachment_id}")
 def download_attachment(number: str, attachment_id: int,
                         mode: Literal["view", "download"] = Query("download"),
+                        range_header: str | None = Header(None, alias="Range"),
                         p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     """Files are only served to signed-in users who can see the ticket. mode=view shows the file inside the
     portal's viewer (inline); mode=download saves it. Both are written to the audit log."""
@@ -503,16 +510,17 @@ def download_attachment(number: str, attachment_id: int,
         blob = db.get(TicketAttachmentBlob, a.id)
         if blob is None:
             raise NotFound("Attachment file is missing from storage.")
-    audit_p(db, p, "ticket.attachment_view" if mode == "view" else "ticket.attachment_download",
-            entity_type="ticket", entity_id=t.number, detail={"attachment_id": a.id, "file": a.original_name})
-    db.commit()
+    if not range_header or range_header.strip().startswith("bytes=0-"):   # log once per file, not per piece
+        audit_p(db, p, "ticket.attachment_view" if mode == "view" else "ticket.attachment_download",
+                entity_type="ticket", entity_id=t.number, detail={"attachment_id": a.id, "file": a.original_name})
+        db.commit()
+    from urllib.parse import quote
+
+    from app.services.attachments import ranged
     disposition = "inline" if mode == "view" else "attachment"
-    if blob is not None:
-        from urllib.parse import quote
-        headers["Content-Disposition"] = f"{disposition}; filename*=UTF-8''{quote(a.original_name)}"
-        return Response(content=blob.data, media_type=a.content_type, headers=headers)
-    return FileResponse(path, media_type=a.content_type, filename=a.original_name,
-                        content_disposition_type=disposition, headers=headers)
+    headers["Content-Disposition"] = f"{disposition}; filename*=UTF-8''{quote(a.original_name)}"
+    status, body, extra = ranged(blob.data if blob is not None else path.read_bytes(), range_header)
+    return Response(content=body, status_code=status, media_type=a.content_type, headers={**headers, **extra})
 
 
 @router.delete("/{number}/attachments/{attachment_id}", status_code=204)

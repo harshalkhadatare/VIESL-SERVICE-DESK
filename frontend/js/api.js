@@ -24,6 +24,8 @@ export class ApiError extends Error {
 // Device IDs are no longer used: forget any ID an older version stored in this browser
 try { localStorage.removeItem("sd-device-id"); } catch { /* storage blocked */ }
 
+const CHUNK = 3 * 1024 * 1024;   // same as the server's piece size
+
 export function setSessionLostHandler(fn) { onSessionLost = fn; }
 export function hasToken() { return !!accessToken; }
 
@@ -92,10 +94,36 @@ export const api = {
   async logout() {
     try { await request("POST", "/auth/logout", {}, false); } finally { accessToken = null; }
   },
-  /** Fetch a protected file (sign-in required) as a Blob, for the in-app viewer. */
+  /** Attach one file. Files over 3 MB go up in 3 MB pieces (the host refuses requests over 4.5 MB). */
+  async uploadFile(path, file, fields = {}) {
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+    if (file.size <= CHUNK) { fd.append("file", file); return request("POST", path, { form: fd }); }
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+    for (let i = 0, n = 0; i < file.size; i += CHUNK, n++) {
+      const part = new FormData();
+      part.append("upload_id", id); part.append("index", String(n)); part.append("part", file.slice(i, i + CHUNK), "part");
+      await request("POST", "/uploads/chunk", { form: part });
+    }
+    fd.append("upload_id", id); fd.append("filename", file.name);
+    return request("POST", path, { form: fd });
+  },
+  /** Fetch a protected file (sign-in required) as a Blob, 3 MB at a time (responses over 4.5 MB are refused). */
   async blob(path, query) {
-    const r = await request("GET", path, { query, raw: true });
-    return r.blob();
+    const first = await request("GET", path, { query, raw: true, headers: { Range: `bytes=0-${CHUNK - 1}` } });
+    const type = first.headers.get("content-type") || "";
+    const range = /\/(\d+)$/.exec(first.headers.get("content-range") || "");
+    if (first.status !== 206 || !range) return first.blob();
+    const total = Number(range[1]);
+    const parts = [await first.blob()];
+    let got = parts[0].size;
+    while (got < total) {
+      const r = await request("GET", path, { query, raw: true, headers: { Range: `bytes=${got}-${got + CHUNK - 1}` } });
+      const b = await r.blob();
+      if (!b.size) throw new Error("The download was interrupted. Please try again.");
+      parts.push(b); got += b.size;
+    }
+    return new Blob(parts, { type });
   },
   async download(path, query, fallbackName) {
     const r = await request("GET", path, { query, raw: true });
