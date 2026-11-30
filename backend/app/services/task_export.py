@@ -158,8 +158,8 @@ def build_task_workbook(tasks, *, files: dict, tz: str, company: str, title: str
     s = _Sheet(wb, "Tasks", f"{company} — {title}",
                f"{gen}  ·  {len(tasks)} tasks" + (f"  ·  Filters: {filters_text}" if filters_text else ""), [
                    ("Task No.", 16), ("Title", 38), ("Category", 16), ("Priority", 11), ("Status", 18),
-                   ("Progress", 10), ("Assigned by", 22), ("Assigner company", 19), ("Assigned to", 30),
-                   ("Assignee company", 22), ("Assigned on", 17), ("Deadline", 17),
+                   ("Progress", 10), ("Assigned by", 22), ("Assigner company", 30), ("Assigned to", 30),
+                   ("Assignee company", 32), ("Assigned on", 17), ("Deadline", 17),
                    ("Started on", 17), ("Completed on", 17), ("Overdue", 10), ("Rating", 9), ("Description", 50),
                    ("Latest update", 50), ("Updates", 10), ("Attachments", 12), ("File names", 36), ("Open task", 14)],
                first=True)

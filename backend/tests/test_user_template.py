@@ -21,7 +21,7 @@ def test_template_has_dropdowns_departments_and_sheets(client):
     assert ("ACCOUNTS", "BILLING") in deps and ("TRADING", "REFURBISHMENT") in deps
     lists = [dv.formula1 for dv in wb["Users"].data_validations.dataValidation if dv.type == "list"]
     assert any("Departments!" in f for f in lists) and '"IT,ERP-IT"' in lists
-    assert '"Vision Infra,Bright Vision Infra,Global Infra"' in lists
+    assert '"Vision Infra Equipment Solutions Limited,Bright Vision Infra,GlobalInfra Equipment"' in lists
 
 
 def test_import_reads_category_and_it_department(client):

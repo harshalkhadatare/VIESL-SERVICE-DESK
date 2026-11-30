@@ -7,7 +7,7 @@ import { $, $$, html, mount, icon, fmtDate, fmtRelative, initials, emptyState, e
 export async function renderUsers(view) {
   let q = "", page = 1, company = "";
   const [roles, companies] = await Promise.all([api.get("/admin/roles"),
-    api.get("/meta/companies").catch(() => ["Vision Infra", "Bright Vision Infra", "Global Infra"])]);
+    api.get("/meta/companies").catch(() => ["Vision Infra Equipment Solutions Limited", "Bright Vision Infra", "GlobalInfra Equipment"])]);
   const companyOptions = (cur, blank) => html`<option value="">${blank}</option>${companies.map((c) =>
     html`<option value="${c}" ${c === cur ? "selected" : ""}>${c}</option>`)}`;
   const roleName = Object.fromEntries(roles.map((r) => [r.code, r.name]));
@@ -262,7 +262,7 @@ export async function renderUsers(view) {
         <label class="field"><span class="lbl">Full name<span class="req">*</span></span><input type="text" name="full_name" maxlength="150" required></label>
         <label class="field"><span class="lbl">Employee code<span class="req">*</span></span><input type="text" name="employee_code" maxlength="30" required></label>
         <label class="field full"><span class="lbl">Company<span class="req">*</span></span><select name="company" required>${companyOptions(null, "Select company…")}</select>
-          <div class="help">Vision Infra, Bright Vision Infra or Global Infra.</div></label>
+          <div class="help">Vision Infra Equipment Solutions Limited, Bright Vision Infra or GlobalInfra Equipment.</div></label>
         <label class="field"><span class="lbl">Department category</span><select name="dept_category" data-dept-cat><option value="">Select category…</option></select></label>
         <label class="field"><span class="lbl">Department</span><select name="department_id" data-dept><option value="">Select department…</option></select></label>
         <label class="field"><span class="lbl">Company email <span class="muted" style="font-weight:400">(optional)</span></span><input type="email" name="email" maxlength="254" placeholder="Leave blank if they don't have one"></label>

@@ -19,7 +19,7 @@ ROWS = 1000   # rows prepared with dropdowns
 COLUMNS = [
     ("FULL_NAME", 28, True, "Full name, e.g. Ramesh Patil."),
     ("EMPLOYEE_ID", 15, True, "Employee ID — used to sign in. Must be unique."),
-    ("COMPANY", 20, False, "Which company the person belongs to: Vision Infra, Bright Vision Infra or Global Infra. "
+    ("COMPANY", 36, False, "Which company the person belongs to: Vision Infra Equipment Solutions Limited, Bright Vision Infra or GlobalInfra Equipment. "
                            "Pick from the list."),
     ("DEPARTMENT_CATEGORY", 22, False, "Filled automatically when you pick a DEPARTMENT — no need to type."),
     ("DEPARTMENT", 30, False, "Pick from the list. The category fills in by itself."),
@@ -146,11 +146,11 @@ def build_user_template(db: Session, company: str = "", users=None) -> bytes:
     _header(ex, 1, COLUMNS)
     pick = lambda k: depts[min(k, len(depts) - 1)] if depts else None  # noqa: E731
     samples = [   # full name, employee ID, company, department, email, job title, phone, IT department
-        ("Ramesh Patil (sample)", "90001", "Vision Infra", pick(0), "ramesh.patil@example.com", "Accountant",
+        ("Ramesh Patil (sample)", "90001", "Vision Infra Equipment Solutions Limited", pick(0), "ramesh.patil@example.com", "Accountant",
          "9876543210", None),
         ("Sunita Jadhav (sample)", "90002", "Bright Vision Infra", pick(10), None, "Site Engineer", None, None),
-        ("Vikas More (sample)", "90003", "Global Infra", pick(6), "it.team@example.com", "ERP Executive", None, "ERP-IT"),
-        ("Pooja Shinde (sample)", "90004", "Vision Infra", pick(6), "it.team@example.com", "System Administrator", None,
+        ("Vikas More (sample)", "90003", "GlobalInfra Equipment", pick(6), "it.team@example.com", "ERP Executive", None, "ERP-IT"),
+        ("Pooja Shinde (sample)", "90004", "Vision Infra Equipment Solutions Limited", pick(6), "it.team@example.com", "System Administrator", None,
          "IT"),
     ]
     for r, (name, uid, comp, dep, email, job, phone, desk) in enumerate(samples, start=2):
@@ -184,7 +184,7 @@ def build_user_template(db: Session, company: str = "", users=None) -> bytes:
         ("", None),
         ("1. Fill the first sheet, 'Users' — one employee per row, starting on row 2. Do not change the header row.", None),
         ("2. FULL_NAME and EMPLOYEE_ID are required (dark headers marked *). Every other column is optional.", None),
-        ("3. COMPANY: pick Vision Infra, Bright Vision Infra or Global Infra — tickets and tasks can then be sorted "
+        ("3. COMPANY: pick Vision Infra Equipment Solutions Limited, Bright Vision Infra or GlobalInfra Equipment — tickets and tasks can then be sorted "
          "by company. DEPARTMENT: pick from the dropdown. DEPARTMENT_CATEGORY fills in by itself (see the 'Departments' sheet).", None),
         ("4. IT_DEPARTMENT: only for IT Administrators (IT or ERP-IT). Leave it blank for employees.", None),
         ("5. Everyone gets the starting password you type on the import screen; they can change it after signing in.", None),

@@ -1957,3 +1957,5 @@ html[data-mode="dark"] .hero .btn.primary { background: #fff; color: #0b2a6f; bo
 /* Company tag (Vision Infra / Bright Vision Infra / Global Infra) */
 .co-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
   background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+td.u-comp { min-width: 190px; }
+td.u-comp .co-tag { white-space: normal; background: none; border: 0; padding: 0; font-size: 13px; font-weight: 500; line-height: 1.35; }

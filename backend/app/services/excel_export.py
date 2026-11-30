@@ -25,7 +25,7 @@ STATUS_FONT = {"RESOLVED": "157A52", "CLOSED": "55657A", "CANCELLED": "55657A", 
 COLUMNS = [
     ("Ticket No.", 17), ("Raised on", 17), ("IT team", 12), ("Category", 28), ("Subcategory", 22),
     ("Subject", 46), ("Status", 17), ("Priority", 12), ("Raised by", 22), ("Employee ID", 13),
-    ("Company", 19), ("Dept. category", 20), ("Department", 24), ("Assigned to", 22), ("Assignee ID", 13), ("Resolved on", 17),
+    ("Company", 34), ("Dept. category", 20), ("Department", 24), ("Assigned to", 22), ("Assignee ID", 13), ("Resolved on", 17),
     ("Resolution notes", 40), ("Root cause", 34), ("Deadline", 12),
     ("Attachments", 13), ("File names", 34), ("Attachment link", 18),
 ]
