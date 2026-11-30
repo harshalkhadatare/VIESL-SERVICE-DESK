@@ -158,7 +158,8 @@ def build_task_workbook(tasks, *, files: dict, tz: str, company: str, title: str
     s = _Sheet(wb, "Tasks", f"{company} — {title}",
                f"{gen}  ·  {len(tasks)} tasks" + (f"  ·  Filters: {filters_text}" if filters_text else ""), [
                    ("Task No.", 16), ("Title", 38), ("Category", 16), ("Priority", 11), ("Status", 18),
-                   ("Progress", 10), ("Assigned by", 22), ("Assigned to", 30), ("Assigned on", 17), ("Deadline", 17),
+                   ("Progress", 10), ("Assigned by", 22), ("Assigner company", 19), ("Assigned to", 30),
+                   ("Assignee company", 22), ("Assigned on", 17), ("Deadline", 17),
                    ("Started on", 17), ("Completed on", 17), ("Overdue", 10), ("Rating", 9), ("Description", 50),
                    ("Latest update", 50), ("Updates", 10), ("Attachments", 12), ("File names", 36), ("Open task", 14)],
                first=True)
@@ -170,14 +171,16 @@ def build_task_workbook(tasks, *, files: dict, tz: str, company: str, title: str
         s.add([
             t.number, t.title, t.category or "", pr[0], STATUS_NAME.get(t.status, t.status), t.progress / 100,
             f"{t.assigner.full_name} ({t.assigner.employee_code})" if t.assigner.employee_code else t.assigner.full_name,
+            t.assigner.company or "",
             ", ".join(f"{u.full_name}" + (f" ({u.employee_code})" if u.employee_code else "") for u in t.assignees),
+            ", ".join(dict.fromkeys(u.company for u in t.assignees if u.company)),
             loc(t.created_at), loc(t.due_at) if t.due_at else "No deadline", loc(t.started_at), loc(t.completed_at),
             "Yes" if t.is_overdue() else "No", f"{t.rating} / 5" if t.rating else "",
             t.description or "",
             (f"{latest.author.full_name if latest.author else 'System'} · {loc(latest.created_at):%d %b %Y %H:%M}\n"
              f"{latest.body}") if latest else "",
             len(msgs), len(fl), "\n".join(a.original_name for a in fl), "Open task",
-        ], wrap={"Title", "Assigned to", "Description", "Latest update", "File names"},
+        ], wrap={"Title", "Assigned to", "Assignee company", "Description", "Latest update", "File names"},
             center={"Priority", "Progress", "Overdue", "Rating", "Updates", "Attachments", "Open task"},
             dates={"Assigned on", "Started on", "Completed on"} | ({"Deadline"} if t.due_at else set()),
             link=("Open task", f"{base}/#/tasks/{t.number}"))

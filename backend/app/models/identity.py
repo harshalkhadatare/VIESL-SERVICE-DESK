@@ -55,6 +55,7 @@ class User(Base, TimestampMixin):
     full_name: Mapped[str] = mapped_column(Unicode(150), nullable=False)
     phone: Mapped[str | None] = mapped_column(Unicode(30))
     job_title: Mapped[str | None] = mapped_column(Unicode(120))
+    company: Mapped[str | None] = mapped_column(Unicode(60), index=True)   # Vision Infra / Bright Vision Infra / Global Infra
     department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.id"))
     location_id: Mapped[int | None] = mapped_column(ForeignKey("locations.id"))
     password_hash: Mapped[str | None] = mapped_column(Unicode(255))  # null when SSO-only

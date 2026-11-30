@@ -181,6 +181,7 @@ def cron_jobs(request: Request):
 def brand():
     """Public: company name shown on the sign-in page, header, emails and Excel (COMPANY_NAME / COMPANY_SHORT)."""
     return {"name": settings.company_name, "short": settings.company_short,
+            "idle_timeout_minutes": settings.idle_timeout_minutes,
             "help_contacts": _help_contacts(settings.password_help_contacts)}
 
 

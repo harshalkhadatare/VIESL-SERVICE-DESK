@@ -59,6 +59,7 @@ def _list_item(t: Ticket, now: datetime, flag=None, p: Principal | None = None) 
         status=CodeRef(code=t.status.code, name=t.status.name),
         priority=CodeRef(code=t.priority.code, name=t.priority.name), category=t.category_label,
         requester=t.requester.full_name, requester_code=t.requester.employee_code, requester_id=t.requester_id,
+        requester_company=t.requester.company,
         starred=bool(flag and flag.starred), is_new=bool(p and is_new(p, t, flag, now)), department=t.department.name if t.department else None,
         assignee=t.assignee.full_name if t.assignee else None,
         assignee_code=t.assignee.employee_code if t.assignee else None,
@@ -80,6 +81,7 @@ def _detail(db: Session, p: Principal, t: Ticket) -> TicketDetail:
         subcategory=Ref(id=t.subcategory.id, name=t.subcategory.name) if t.subcategory else None,
         requester=UserRef.model_validate(t.requester),
         requester_phone=t.requester.phone if (staff or is_requester(p, t)) else None,
+        requester_company=t.requester.company,
         department=Ref(id=t.department.id, name=t.department.name) if t.department else None,
         location=Ref(id=t.location.id, name=t.location.name) if t.location else None,
         support_group=Ref(id=t.support_group.id, name=t.support_group.name) if t.support_group else None,
@@ -104,7 +106,8 @@ def _detail(db: Session, p: Principal, t: Ticket) -> TicketDetail:
 
 # ------------------------------------------------------------------ list / search
 def _filtered(db: Session, p: Principal, *, q, status, priority, category_id, group_id, assignee, scope,
-              sla, date_from, date_to, tz, requester=None, starred=False, department_id=None, desk=None):
+              sla, date_from, date_to, tz, requester=None, starred=False, department_id=None, desk=None,
+              company=None):
     stmt = (select(Ticket).join(Priority, Priority.id == Ticket.priority_id)
             .outerjoin(SLATracking, SLATracking.ticket_id == Ticket.id)
             .where(ticket_visibility_clause(p)))
@@ -135,6 +138,9 @@ def _filtered(db: Session, p: Principal, *, q, status, priority, category_id, gr
         stmt = stmt.where(Ticket.requester_id == rid)
     if department_id:
         stmt = stmt.where(Ticket.department_id == department_id)
+    if company:
+        people = select(User.id).where(User.company.is_(None) if company == "none" else User.company == company)
+        stmt = stmt.where(Ticket.requester_id.in_(people))
     if desk in ("it", "erp"):   # "Both" tickets belong to both departments
         stmt = stmt.where(Ticket.desk.in_([desk, "both"]))
     if starred:
@@ -188,10 +194,12 @@ def list_filters(
     requester: str | None = Query(None, max_length=40, description="Employee ID (code) or user id of the requester"),
     starred: bool = False, department_id: int | None = None,
     desk: Literal["it", "erp", "all"] | None = None,
+    company: str | None = Query(None, max_length=60, description="Requester's company, or 'none' for not set"),
 ) -> ListFilters:
     return dict(q=q, status=status, priority=priority, category_id=category_id, group_id=group_id,
                 assignee=assignee, scope=scope, sla=sla, date_from=date_from, date_to=date_to,
-                requester=requester, starred=starred, department_id=department_id, desk=desk)
+                requester=requester, starred=starred, department_id=department_id, desk=desk,
+                company=company)
 
 
 @router.get("", response_model=Page[TicketListItem])
@@ -223,7 +231,7 @@ def export_csv(f: ListFilters = Depends(list_filters), p: Principal = Depends(re
     z = ZoneInfo(p.user.timezone)
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["Ticket", "IT team", "Subject", "Type", "Status", "Priority", "Category", "Requester", "Employee ID", "Dept. category",
+    w.writerow(["Ticket", "IT team", "Subject", "Type", "Status", "Priority", "Category", "Requester", "Employee ID", "Company", "Dept. category",
                 "Department", "Support group", "Assignee", f"Created ({p.user.timezone})", "Resolved", "Resolution notes",
                 "Root cause", "SLA breached"])
     count = 0
@@ -232,7 +240,7 @@ def export_csv(f: ListFilters = Depends(list_filters), p: Principal = Depends(re
         dept = t.requester.department or t.department
         w.writerow([_csv_safe(x) for x in [
             t.number, {"it": "IT", "erp": "ERP-IT", "both": "IT + ERP-IT"}.get(t.desk, t.desk), t.subject, t.ticket_type, t.status.name, t.priority.code, t.category_label,
-            t.requester.full_name, t.requester.employee_code or "",
+            t.requester.full_name, t.requester.employee_code or "", t.requester.company or "",
             (dept.category or "") if dept else "", dept.name if dept else "",
             t.support_group.name if t.support_group else "", t.assignee.full_name if t.assignee else "",
             t.created_at.astimezone(z).strftime("%Y-%m-%d %H:%M"),
@@ -249,7 +257,7 @@ def export_csv(f: ListFilters = Depends(list_filters), p: Principal = Depends(re
 
 
 _FILTER_LABELS = {"desk": "IT team", "q": "Search", "status": "Status", "priority": "Priority", "assignee": "Assignee",
-                  "requester": "Employee ID", "sla": "SLA", "date_from": "From", "date_to": "To"}
+                  "requester": "Employee ID", "company": "Company", "sla": "SLA", "date_from": "From", "date_to": "To"}
 
 
 @router.get("/export.xlsx")

@@ -115,6 +115,7 @@ export async function render(view, [number], query = {}) {
                 <span class="t-sub2">${r.subject} · ${r.status}</span></a>`)}</div></div>` : ""}
             <dl class="kv">
               <dt>Requester</dt><dd>${nameId(t.requester)}<div class="t-sub2">${realEmail(t.requester.email) || "No email on file"}${t.requester_phone ? html`<br>${t.requester_phone}` : ""}</div></dd>
+              ${t.requester_company ? html`<dt>Company</dt><dd><span class="co-tag">${t.requester_company}</span></dd>` : ""}
               <dt>Department</dt><dd>${t.department?.name || "—"}</dd>
               <dt>Location</dt><dd>${t.location?.name || "—"}</dd>
               <dt>IT department</dt><dd>${deskBadge(t.desk)}</dd>

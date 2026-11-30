@@ -21,7 +21,7 @@ const EMP_TABS = [
 ];
 const VIEWER_TABS = [["all", "All tickets", { scope: "all", status: "open" }], ["mine", "Raised by me", { scope: "mine" }]];
 const KEYS = ["q", "scope", "status", "priority", "category_id", "group_id", "assignee", "sla", "sort", "page",
-  "requester", "starred", "department_id", "desk"];
+  "requester", "starred", "department_id", "desk", "company"];
 const DESK_TABS = [["it", "IT tickets", "inbox"], ["erp", "ERP-IT tickets", "layers"], ["all", "All tickets", "ticket"]];
 
 export async function render(view, _p, query) {
@@ -33,14 +33,16 @@ export async function render(view, _p, query) {
   if (staff && !f.desk) f.desk = state.me.desk || "all";
   if (!staff && !can("ticket.view_all") && !can("ticket.view_department")) f.scope = "mine";
   const activeTab = () => tabs.find(([, , p]) => Object.keys(p).every((k) => String(f[k] ?? "") === String(p[k]))
-    && ["priority", "category_id", "sla", "q", "group_id", "requester", "department_id"].every((k) => !f[k])
+    && ["priority", "category_id", "sla", "q", "group_id", "requester", "department_id", "company"].every((k) => !f[k])
     && (p.assignee || !f.assignee) && (p.starred || !f.starred))?.[0];
 
   const canAssign = can("ticket.assign");
   const cols = canAssign ? 9 : 8;
   let admins = [];
-  const [cat, groups, depts] = await Promise.all([catalog(), staff || can("dashboard.ops") ? supportGroups() : [],
+  const seesAll = staff || can("ticket.view_all");
+  const [cat, groups, depts, companies] = await Promise.all([catalog(), staff || can("dashboard.ops") ? supportGroups() : [],
     staff ? api.get("/departments").catch(() => []) : [],
+    seesAll ? api.get("/meta/companies").catch(() => []) : [],
     canAssign ? api.get("/it-admins").then((a) => { admins = a; }).catch(() => {}) : null]);
   mount(view, html`
     <div class="page-head">
@@ -60,6 +62,7 @@ export async function render(view, _p, query) {
           ` : ""}
         <button type="button" class="btn tb-toggle" id="tb-toggle" aria-expanded="false">${icon("filter")} Filters</button>
         <div class="tb-more">
+        ${seesAll && companies.length ? html`<select id="f-company" aria-label="Company"><option value="">Any company</option>${companies.map((c) => html`<option value="${c}">${c}</option>`)}<option value="none">Company not set</option></select>` : ""}
         ${staff && depts.length ? html`<select id="f-dept" aria-label="Department"><option value="">Any department</option>${depts.map((d) => html`<option value="${d.id}">${d.name}</option>`)}</select>` : ""}
         <select id="f-status" aria-label="Status"><option value="">Any status</option><option value="open">All open</option>
           ${cat.statuses.map((s) => html`<option value="${s.code}">${s.name}</option>`)}</select>
@@ -85,7 +88,7 @@ export async function render(view, _p, query) {
       <div class="pager" id="pager"></div>
     </div>`);
 
-  const sel = { status: "#f-status", priority: "#f-priority", category_id: "#f-category", group_id: "#f-group", sla: "#f-sla", sort: "#f-sort", department_id: "#f-dept" };
+  const sel = { status: "#f-status", priority: "#f-priority", category_id: "#f-category", group_id: "#f-group", sla: "#f-sla", sort: "#f-sort", department_id: "#f-dept", company: "#f-company" };
   for (const [k, s] of Object.entries(sel)) { const el = $(s, view); if (el && f[k]) el.value = f[k]; }
 
   const syncTabs = () => {
@@ -105,7 +108,7 @@ export async function render(view, _p, query) {
 
   // ---- reset: back to the page as it first opens (your own department, default tab, no search)
   const DEFAULTS = { ...tabs[0][2], ...(staff ? { desk: state.me.desk || "all" } : {}) };
-  const activeFilters = () => ["q", "requester", "priority", "category_id", "group_id", "sla", "department_id",
+  const activeFilters = () => ["q", "requester", "priority", "category_id", "group_id", "sla", "department_id", "company",
     "status", "assignee", "starred", "sort"].filter((k) => (f[k] || "") !== (DEFAULTS[k] || "") && !(k === "sort" && f[k] === "updated_desc")).length;
   $("#f-reset", view).addEventListener("click", () => {
     for (const k of KEYS) delete f[k];
@@ -139,7 +142,7 @@ export async function render(view, _p, query) {
           <td class="c-id"><span class="t-id">${t.number}</span>${t.is_new ? html`<span class="new-pill">New</span>` : ""}</td>
           <td class="c-subj"><span class="t-subject" title="${t.subject}">${t.subject}</span><span class="t-sub2">${deskBadge(t.desk)} ${staff ? t.category : t.ticket_type === "incident" ? "Incident" : "Service request"}${canAssign ? html` · ${fmtRelative(t.updated_at)}` : ""}</span></td>
           <td class="c-status">${statusBadge(t.status)}</td><td class="c-prio">${prioBadge(t.priority.code)}</td>
-          <td class="hide-sm c-req" data-label="${staff ? "Raised by" : "Category"}">${staff ? html`<a class="req-link name-id" data-req="${t.requester_code || ""}" title="Show all tickets raised by ${t.requester}">${t.requester}${empId(t.requester_code)}</a><div class="t-sub2">${t.department || ""}</div>` : t.category}</td>
+          <td class="hide-sm c-req" data-label="${staff ? "Raised by" : "Category"}">${staff ? html`<a class="req-link name-id" data-req="${t.requester_code || ""}" title="Show all tickets raised by ${t.requester}">${t.requester}${empId(t.requester_code)}</a><div class="t-sub2">${[t.department, t.requester_company].filter(Boolean).join(" · ")}</div>` : t.category}</td>
           <td class="hide-sm c-asg" data-label="Assigned to">${t.assignee ? html`<span class="name-id">${t.assignee}${empId(t.assignee_code)}</span>` : html`<span class="muted">Unassigned</span>`}</td>
 
           <td class="hide-sm muted c-upd ${canAssign ? "hide-md" : ""}" title="${fmtDate(t.updated_at)}">${fmtRelative(t.updated_at)}</td>

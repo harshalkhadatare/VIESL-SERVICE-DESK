@@ -31,7 +31,14 @@ async function doRefresh() {
   const r = await fetch(`${BASE}/auth/refresh`, {
     method: "POST", credentials: "same-origin", headers: { "X-Requested-With": "fetch" },
   });
-  if (!r.ok) { accessToken = null; return false; }
+  if (!r.ok) {
+    accessToken = null;
+    const b = await r.json().catch(() => null);
+    if (b && b.error && b.error.code === "session_idle") {   // the login page explains why
+      try { sessionStorage.setItem("sd-signed-out", b.error.message); } catch { /* storage blocked */ }
+    }
+    return false;
+  }
   accessToken = (await r.json()).access_token;
   return true;
 }

@@ -15,12 +15,13 @@ def test_template_has_dropdowns_departments_and_sheets(client):
     wb = load_workbook(BytesIO(r.content))
     assert wb.sheetnames == ["Users", "Departments", "Example", "Instructions"]
     head = [c.value for c in wb["Users"][1]]
-    assert head == ["FULL_NAME *", "EMPLOYEE_ID *", "DEPARTMENT_CATEGORY", "DEPARTMENT", "COMPANY_EMAIL", "JOB_TITLE",
-                    "PHONE", "IT_DEPARTMENT"]
+    assert head == ["FULL_NAME *", "EMPLOYEE_ID *", "COMPANY", "DEPARTMENT_CATEGORY", "DEPARTMENT", "COMPANY_EMAIL",
+                    "JOB_TITLE", "PHONE", "IT_DEPARTMENT"]
     deps = {(row[1], row[2]) for row in wb["Departments"].iter_rows(min_row=2, values_only=True)}
     assert ("ACCOUNTS", "BILLING") in deps and ("TRADING", "REFURBISHMENT") in deps
     lists = [dv.formula1 for dv in wb["Users"].data_validations.dataValidation if dv.type == "list"]
     assert any("Departments!" in f for f in lists) and '"IT,ERP-IT"' in lists
+    assert '"Vision Infra,Bright Vision Infra,Global Infra"' in lists
 
 
 def test_import_reads_category_and_it_department(client):

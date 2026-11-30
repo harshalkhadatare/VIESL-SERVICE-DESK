@@ -5,8 +5,11 @@ import { $, $$, html, mount, icon, fmtDate, fmtRelative, initials, emptyState, e
 
 // =================================================================== users & roles
 export async function renderUsers(view) {
-  let q = "", page = 1;
-  const roles = await api.get("/admin/roles");
+  let q = "", page = 1, company = "";
+  const [roles, companies] = await Promise.all([api.get("/admin/roles"),
+    api.get("/meta/companies").catch(() => ["Vision Infra", "Bright Vision Infra", "Global Infra"])]);
+  const companyOptions = (cur, blank) => html`<option value="">${blank}</option>${companies.map((c) =>
+    html`<option value="${c}" ${c === cur ? "selected" : ""}>${c}</option>`)}`;
   const roleName = Object.fromEntries(roles.map((r) => [r.code, r.name]));
   const roleRank = Object.fromEntries(roles.map((r, i) => [r.code, i]));     // server sends highest authority first
   const byRank = (list) => [...list].sort((a, b) => (roleRank[a] ?? 99) - (roleRank[b] ?? 99));
@@ -19,21 +22,24 @@ export async function renderUsers(view) {
       <button class="btn" id="import-users">${icon("upload")} Import from Excel</button>
       <button class="btn primary" id="add-user">${icon("plus")} Add user</button></div></div>
     <div class="card">
-      <div class="toolbar"><div class="search-inline">${icon("search")}<input type="search" id="uq" placeholder="Name, email or employee code" aria-label="Search users"></div></div>
-      <div class="table-wrap"><table class="data ulist"><thead><tr><th>User</th><th class="hide-sm">Employee code</th><th class="hide-sm hide-md">Department</th>
-        <th>Roles</th><th class="hide-sm hide-md">Last sign-in</th><th>Status</th><th></th></tr></thead><tbody id="ur">${skeletonRows(6, 7)}</tbody></table></div>
+      <div class="toolbar"><div class="search-inline">${icon("search")}<input type="search" id="uq" placeholder="Name, email or employee code" aria-label="Search users"></div>
+        <select id="ucomp" aria-label="Filter by company" style="width:auto;min-width:190px"><option value="">All companies</option>
+          ${companies.map((c) => html`<option value="${c}">${c}</option>`)}<option value="none">Company not set</option></select></div>
+      <div class="table-wrap"><table class="data ulist"><thead><tr><th>User</th><th class="hide-sm">Employee code</th><th class="hide-sm">Company</th><th class="hide-sm hide-md">Department</th>
+        <th>Roles</th><th class="hide-sm hide-md">Last sign-in</th><th>Status</th><th></th></tr></thead><tbody id="ur">${skeletonRows(6, 8)}</tbody></table></div>
       <div class="pager" id="up"></div></div>
     <div class="card" style="margin-top:20px"><div class="card-head"><h2>Role permission matrix</h2><span class="hint">Enforced on the server for every request</span></div>
       <div class="card-body flush table-wrap">${matrix(roles)}</div></div>`);
 
   async function load() {
     try {
-      const r = await api.get("/admin/users", { q, page, page_size: 25 });
+      const r = await api.get("/admin/users", { q, company, page, page_size: 25 });
       if (!$("#ur", view)?.isConnected) return;
       mount($("#ur", view), r.items.length ? html`${r.items.map((u) => html`<tr>
         <td class="u-user"><div class="row" style="flex-wrap:nowrap"><span class="avatar sm">${initials(u.full_name)}</span><div style="min-width:0"><b style="font-weight:600">${u.full_name}</b>
           ${u.is_demo ? html` <span class="pill demo">demo</span>` : ""}<div class="t-sub2">${u.has_email ? u.email : html`<span style="color:var(--warn)">No email yet</span>`}</div></div></div></td>
-        <td class="hide-sm mono u-code" data-label="Employee ID">${u.employee_code}</td><td class="hide-sm hide-md u-dept">${u.department ? html`${u.department}${u.department_category ? html`<div class="muted small">${u.department_category}</div>` : ""}` : "—"}</td>
+        <td class="hide-sm mono u-code" data-label="Employee ID">${u.employee_code}</td>
+        <td class="hide-sm u-comp" data-label="Company">${u.company ? html`<span class="co-tag">${u.company}</span>` : html`<span class="muted small">Not set</span>`}</td><td class="hide-sm hide-md u-dept">${u.department ? html`${u.department}${u.department_category ? html`<div class="muted small">${u.department_category}</div>` : ""}` : "—"}</td>
         <td class="u-roles">${byRank(u.roles).map((c) => html`<span class="pill" style="margin:1px 3px 1px 0">${roleName[c] || c}</span>`)}${u.roles.includes("it_admin") && u.desk ? html` ${deskBadge(u.desk)}` : ""}</td>
         <td class="hide-sm hide-md muted small u-last">${u.last_login_at ? fmtRelative(u.last_login_at) : "Never"}</td>
         <td class="u-status">${!u.is_active ? html`<span class="badge">Inactive</span>` : u.locked ? html`<span class="badge warn">Locked</span>` : html`<span class="badge ok">Active</span>`}</td>
@@ -43,7 +49,7 @@ export async function renderUsers(view) {
           <button class="btn sm" data-pw="${u.id}">Password</button>
           ${u.id !== state.me.id ? html`<button class="btn sm ghost" data-active="${u.id}" data-on="${u.is_active}">${u.is_active ? "Deactivate" : "Activate"}</button>
           <button class="btn sm ghost icon-only del-user" data-del="${u.id}" title="Delete permanently" aria-label="Delete ${u.full_name} permanently">${icon("trash")}</button>` : ""}</td></tr>`)}` :
-        html`<tr><td colspan="7">${emptyState("No users found", "Try another search.", "users")}</td></tr>`);
+        html`<tr><td colspan="8">${emptyState("No users found", "Try another search.", "users")}</td></tr>`);
       const pages = Math.max(1, Math.ceil(r.total / r.page_size));
       mount($("#up", view), html`<span>${r.total} users</span><div class="row"><button class="btn sm" id="pv" ${page <= 1 ? "disabled" : ""}>Previous</button><button class="btn sm" id="nx" ${page >= pages ? "disabled" : ""}>Next</button></div>`);
       $("#pv", view).addEventListener("click", () => { page--; load(); });
@@ -123,6 +129,7 @@ export async function renderUsers(view) {
     try { await api.patch(`/admin/users/${u.id}/active`, { is_active: !u.is_active }); toast("User updated."); load(); } catch (e) { errorToast(e); }
   }
   $("#uq", view).addEventListener("input", debounce((e) => { q = e.target.value.trim(); page = 1; load(); }, 300));
+  $("#ucomp", view).addEventListener("change", (e) => { company = e.target.value; page = 1; load(); });
   $("#add-user", view).addEventListener("click", addUser);
   $("#import-users", view).addEventListener("click", importUsers);
   $("#export-users", view).addEventListener("click", async (e) => {
@@ -138,6 +145,8 @@ export async function renderUsers(view) {
       body: html`<form id="eu" class="form-grid" novalidate>
         <label class="field"><span class="lbl">Full name</span><input type="text" name="full_name" maxlength="150" value="${u.full_name}"></label>
         <label class="field"><span class="lbl">Employee ID (used to sign in)</span><input type="text" name="employee_code" maxlength="30" value="${u.employee_code}"></label>
+        <label class="field full"><span class="lbl">Company</span><select name="company">${companyOptions(u.company, "Not set")}</select>
+          <div class="help">Which company this person belongs to — tickets and tasks can be filtered and exported by company.</div></label>
         <label class="field"><span class="lbl">Department category</span><select name="dept_category" data-dept-cat><option value="">Select category…</option></select></label>
         <label class="field"><span class="lbl">Department</span><select name="department_id" data-dept><option value="">Select department…</option></select></label>
         <label class="field"><span class="lbl">Company email</span><input type="email" name="email" maxlength="254" value="${u.has_email ? u.email : ""}" placeholder="name@visioninfra.co.in"></label>
@@ -152,7 +161,8 @@ export async function renderUsers(view) {
         const f = $("#eu", el);
         const d = Object.fromEntries(new FormData(f));
         const body = { full_name: d.full_name.trim(), employee_code: d.employee_code.trim(),
-          department_id: d.department_id ? Number(d.department_id) : null, job_title: d.job_title, phone: d.phone };
+          department_id: d.department_id ? Number(d.department_id) : null, job_title: d.job_title, phone: d.phone,
+          company: d.company || null };
         if (d.desk) body.desk = d.desk;
         body.email = d.email.trim() || null;
         busy(e.currentTarget);
@@ -164,7 +174,7 @@ export async function renderUsers(view) {
   function importUsers() {
     let file = null;
     openModal({ title: "Import or update users from Excel", wide: true,
-      subtitle: "Upload an .xlsx or .csv file with the same fields as Edit user. Required: FULL_NAME and EMPLOYEE_ID. Optional: DEPARTMENT_CATEGORY, DEPARTMENT, COMPANY_EMAIL, JOB_TITLE, PHONE, IT_DEPARTMENT (fill only for IT Administrators), STATUS.",
+      subtitle: "Upload an .xlsx or .csv file with the same fields as Edit user. Required: FULL_NAME and EMPLOYEE_ID. Optional: DEPARTMENT_CATEGORY, DEPARTMENT, COMPANY, COMPANY_EMAIL, JOB_TITLE, PHONE, IT_DEPARTMENT (fill only for IT Administrators), STATUS.",
       body: html`<form id="imp" class="stack" style="gap:14px" novalidate>
         <div class="notice">${icon("info")}<div><b>Add new people:</b> <a href="#" id="imp-tpl">download the Excel template</a>,
           fill the first sheet and upload it here.<br>
@@ -251,6 +261,8 @@ export async function renderUsers(view) {
       body: html`<form id="nu" class="form-grid" novalidate>
         <label class="field"><span class="lbl">Full name<span class="req">*</span></span><input type="text" name="full_name" maxlength="150" required></label>
         <label class="field"><span class="lbl">Employee code<span class="req">*</span></span><input type="text" name="employee_code" maxlength="30" required></label>
+        <label class="field full"><span class="lbl">Company<span class="req">*</span></span><select name="company" required>${companyOptions(null, "Select company…")}</select>
+          <div class="help">Vision Infra, Bright Vision Infra or Global Infra.</div></label>
         <label class="field"><span class="lbl">Department category</span><select name="dept_category" data-dept-cat><option value="">Select category…</option></select></label>
         <label class="field"><span class="lbl">Department</span><select name="department_id" data-dept><option value="">Select department…</option></select></label>
         <label class="field"><span class="lbl">Company email <span class="muted" style="font-weight:400">(optional)</span></span><input type="email" name="email" maxlength="254" placeholder="Leave blank if they don't have one"></label>
@@ -286,9 +298,10 @@ export async function renderUsers(view) {
         $("#nu-save", el).addEventListener("click", async (e) => {
           const f = $("#nu", el);
           const d = Object.fromEntries(new FormData(f));
+          if (!d.company) { showFieldErrors(f, { company: "Select the company this person belongs to." }); f.company.focus(); return; }
           busy(e.currentTarget);
           try {
-            await api.post("/admin/users", { full_name: d.full_name.trim(), email: d.email.trim() || null, employee_code: d.employee_code.trim(),
+            await api.post("/admin/users", { company: d.company, full_name: d.full_name.trim(), email: d.email.trim() || null, employee_code: d.employee_code.trim(),
               department_id: d.department_id ? Number(d.department_id) : null, job_title: d.job_title.trim() || null,
               phone: d.phone.trim() || null, role, password: d.password, ...(role === "it_admin" ? { desk } : {}) });
             close(); toast(`${d.full_name} added.`); load();

@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 15
     refresh_token_days: int = 7
+    # Signed out after this many minutes without activity (no clicks/typing, or the browser closed). 0 = never.
+    idle_timeout_minutes: int = 180
     cookie_secure: bool = False
     cors_origins: str = "http://localhost:8000"
     login_rate_limit_per_minute: int = 10

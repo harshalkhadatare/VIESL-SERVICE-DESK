@@ -1098,7 +1098,7 @@ html[data-mode="dark"] .desk-badge.both { background: rgba(24,162,156,.2); color
   table.data.ulist tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "user status" "roles code" "actions actions";
     gap: 8px; padding: 14px 12px; border-bottom: 1px solid var(--border); }
   table.data.ulist td, table.data.ulist td.hide-sm { display: block; padding: 0; border: 0; min-width: 0; }
-  table.data.ulist td.u-dept, table.data.ulist td.u-last { display: none; }
+  table.data.ulist td.u-dept, table.data.ulist td.u-last, table.data.ulist td.u-comp { display: none; }
   .ulist .u-user { grid-area: user; } .ulist .u-status { grid-area: status; justify-self: end; }
   .ulist .u-roles { grid-area: roles; } .ulist .u-code { grid-area: code; justify-self: end; font-size: 12.5px; }
   .ulist .u-actions { grid-area: actions; display: flex !important; flex-wrap: wrap; gap: 6px; justify-content: flex-start; white-space: normal !important; }
@@ -1940,3 +1940,20 @@ html[data-mode="dark"] .hero .btn.primary { background: #fff; color: #0b2a6f; bo
 /* Users import preview: list of old → new changes */
 .imp-changes { margin: 0; padding-left: 16px; font-size: 12.5px; line-height: 1.5; }
 .imp-changes li { margin: 0; }
+
+/* Login: company photo behind the left panel, darkened so the text stays readable */
+.login-art {
+  background:
+    linear-gradient(180deg, rgba(8, 27, 58, .72) 0%, rgba(8, 27, 58, .38) 30%, rgba(8, 27, 58, .30) 55%, rgba(8, 27, 58, .82) 100%),
+    linear-gradient(90deg, rgba(8, 27, 58, .55) 0%, rgba(8, 27, 58, .05) 75%),
+    url("/static/assets/login-bg.jpg") 30% 60% / cover no-repeat,
+    var(--navy-900);
+}
+.login-art::before { opacity: .25; }
+.login-art p.lead, .login-points div, .login-art .company-big, .login-art .brand { text-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
+.login-art p.lead { color: #c9d9f0; }
+.login-art .foot { color: #a9bcd8; }
+
+/* Company tag (Vision Infra / Bright Vision Infra / Global Infra) */
+.co-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }

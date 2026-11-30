@@ -25,12 +25,13 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import BusinessRuleError
 from app.core.security import hash_password
+from app.core.companies import normalize_company
 from app.models import Department, RefreshToken, Role, User, UserRole, utcnow
 
 PLACEHOLDER_DOMAIN = "no-email.invalid"
 MAX_ROWS = 5000
 PREVIEW_ROWS = 500
-LABELS = {"full_name": "Name", "employee_code": "Employee ID", "email": "Email", "department": "Department",
+LABELS = {"full_name": "Name", "employee_code": "Employee ID", "company": "Company", "email": "Email", "department": "Department",
           "job_title": "Job title", "phone": "Phone", "desk": "IT department", "is_active": "Status"}
 
 
@@ -55,6 +56,8 @@ ALIASES = {
     "phone": {"phone", "mobile", "mobileno", "phoneno", "contact", "contactno"},
     "role": {"role", "portalrole", "access"},
     "password": {"password", "pwd", "initialpassword"},
+    "company": {"company", "companyname", "firm", "entity", "organisation", "organization", "group",
+                "groupcompany"},
     "sysid": {"systemid", "systemiddonotchange", "sysid", "internalid"},
     "status": {"status", "accountstatus", "active"},
 }
@@ -215,6 +218,12 @@ def import_users(db: Session, filename: str, content: bytes, default_password: s
             role_code = "it_admin"   # IT department filled (template has no Role column) → IT Administrator
         job = " ".join(str(cell(row, "job_title") or "").split())[:120] or None
         phone = clean_code(cell(row, "phone"))[:30] or None
+        try:
+            company = normalize_company(cell(row, "company"))
+        except ValueError as e:
+            res.errors.append({"row": n, "employee_id": code, "message": str(e)})
+            seen_codes.discard(code.upper())
+            continue
 
         if round_trip:
             sid_raw = clean_code(cell(row, "sysid"))
@@ -286,7 +295,7 @@ def import_users(db: Session, filename: str, content: bytes, default_password: s
                                             else dept_name + " (new)"]
                 elif blank_clears and cur:
                     ch["department"] = [cur, None]
-            for key, val in (("job_title", job), ("phone", phone)):
+            for key, val in (("company", company), ("job_title", job), ("phone", phone)):
                 if key in colmap:
                     cur = getattr(u, key)
                     if val and val != cur:
@@ -317,7 +326,7 @@ def import_users(db: Session, filename: str, content: bytes, default_password: s
                 u.employee_code = code
             if "email" in ch:
                 u.email = email_raw or placeholder_email(code)
-            for key in ("job_title", "phone", "desk"):
+            for key in ("company", "job_title", "phone", "desk"):
                 if key in ch:
                     setattr(u, key, ch[key][1])
             if "is_active" in ch:
@@ -346,7 +355,7 @@ def import_users(db: Session, filename: str, content: bytes, default_password: s
         if password not in hash_cache:
             hash_cache[password] = hash_password(password)
         u = User(employee_code=code, email=email, full_name=name, department_id=dept.id if dept else None,
-                 job_title=job, phone=phone, password_plain=password, password_hash=hash_cache[password],
+                 job_title=job, phone=phone, company=company, password_plain=password, password_hash=hash_cache[password],
                  timezone=tz, desk=(desk or "it") if role_code == "it_admin" else None)
         db.add(u)
         db.flush()

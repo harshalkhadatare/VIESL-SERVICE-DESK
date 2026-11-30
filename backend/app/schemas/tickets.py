@@ -135,6 +135,7 @@ class TicketListItem(BaseModel):
     desk: str = "it"
     requester: str
     requester_code: str | None = None
+    requester_company: str | None = None
     requester_id: int | None = None
     starred: bool = False
     is_new: bool = False
@@ -206,6 +207,7 @@ class TicketDetail(BaseModel):
     subcategory: Ref | None
     requester: UserRef
     requester_phone: str | None
+    requester_company: str | None = None
     department: Ref | None
     location: Ref | None
     support_group: Ref | None

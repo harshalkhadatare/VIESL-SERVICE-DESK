@@ -309,9 +309,45 @@ function pollUnread() {
   pollTimer = setInterval(() => { if (!document.hidden) refreshUnread(); }, 60000);
 }
 
+// ------------------------------------------------------------------ sign out after inactivity
+// Any click, key press, scroll or touch counts as activity, in any open tab (shared through localStorage).
+// Background polling does not. The server enforces the same limit when the browser was closed.
+const ACT_KEY = "sd-last-active";
+let idleTimer = null, lastWrite = 0;
+const idleMs = () => Math.max(0, Number(brand.idle_timeout_minutes ?? 180)) * 60000;
+function lastActive() { try { return Number(localStorage.getItem(ACT_KEY)) || 0; } catch { return 0; } }
+function markActive(force = false) {
+  const now = Date.now();
+  if (!force && now - lastWrite < 15000) return;
+  lastWrite = now;
+  try { localStorage.setItem(ACT_KEY, String(now)); } catch { /* storage blocked */ }
+}
+function idleExpired() { const ms = idleMs(), last = lastActive(); return ms > 0 && last > 0 && Date.now() - last > ms; }
+function idleMessage() {
+  const m = idleMs() / 60000;
+  const span = m % 60 === 0 ? `${m / 60} hour${m === 60 ? "" : "s"}` : `${m} minutes`;
+  return `You were signed out after ${span} without activity. Please sign in again.`;
+}
+async function checkIdle() {
+  if (!state.me || !idleExpired()) return;
+  try { sessionStorage.setItem("sd-signed-out", idleMessage()); } catch { /* storage blocked */ }
+  await signOut();
+}
+function startIdleWatch() {
+  markActive(true);
+  clearInterval(idleTimer);
+  idleTimer = setInterval(checkIdle, 30000);
+}
+for (const ev of ["pointerdown", "keydown", "wheel", "touchstart", "scroll", "mousemove"]) {
+  window.addEventListener(ev, () => { if (state.me && !idleExpired()) markActive(); }, { passive: true, capture: true });
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) checkIdle(); });
+window.addEventListener("focus", checkIdle);
+
 async function signOut() {
   try { await api.logout(); } catch { /* ignore */ }
   clearInterval(pollTimer);
+  clearInterval(idleTimer);
   resetState();
   landed = false;
   navigate("/login");
@@ -373,6 +409,7 @@ async function boot() {
     // load the profile and the (rarely changing) catalog together: saves one round trip on most pages
     await Promise.all([loadMe(), catalog().catch(() => null)]);
     await refreshTaskAccess();
+    startIdleWatch();
     setTimezone(state.me.timezone);
     $("#app").innerHTML = "";
     if (parseHash().path === "/login") navigate("/"); // hashchange triggers route()
@@ -382,6 +419,7 @@ async function boot() {
 
 setSessionLostHandler(() => {
   if (!state.me) return;
+  clearInterval(idleTimer);
   resetState();
   landed = false;
   toast("Your session has ended. Please sign in again.", "info");
@@ -390,7 +428,13 @@ setSessionLostHandler(() => {
 
 window.addEventListener("hashchange", route);
 (async function start() {
-  const [ok] = await Promise.all([refreshSession().catch(() => false), loadBrand()]);
+  await loadBrand();
+  if (idleExpired()) {   // came back after the limit: end the old session before anything loads
+    try { sessionStorage.setItem("sd-signed-out", idleMessage()); } catch { /* storage blocked */ }
+    try { await api.logout(); } catch { /* ignore */ }
+    try { localStorage.removeItem(ACT_KEY); } catch { /* storage blocked */ }
+  }
+  const ok = await refreshSession().catch(() => false);
   if (ok) await boot();
   else if (parseHash().path !== "/login") navigate("/login"); // hashchange triggers route()
   else route();

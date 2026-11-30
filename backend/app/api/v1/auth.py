@@ -143,6 +143,16 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db))
         raise Unauthorized("Session is no longer valid. Please sign in again.")
     if row.expires_at <= now:
         raise Unauthorized("Session expired. Please sign in again.")
+    idle = get_settings().idle_timeout_minutes
+    # Each refresh issues a new token, so its age = time since the browser last talked to the portal.
+    if idle and row.created_at <= now - timedelta(minutes=idle):
+        row.revoked_at = now
+        audit(db, "auth.session_idle", actor_id=row.user_id, ip=client_ip(request))
+        db.commit()
+        response.delete_cookie(REFRESH_COOKIE, path=COOKIE_PATH)
+        raise Unauthorized(f"You were signed out after {idle // 60 if idle % 60 == 0 else idle} "
+                           f"{'hours' if idle % 60 == 0 else 'minutes'} without activity. Please sign in again.",
+                           code="session_idle")
     user = db.get(User, row.user_id)
     if not user or not user.is_active:
         raise Unauthorized("Account is not active.")

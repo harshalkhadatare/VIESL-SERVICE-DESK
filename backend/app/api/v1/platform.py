@@ -190,6 +190,7 @@ class UserAdminOut(BaseModel):
     department_id: int | None = None
     job_title: str | None = None
     phone: str | None = None
+    company: str | None = None
     desk: str | None = None
     department: str | None
     department_category: str | None = None
@@ -213,7 +214,7 @@ def _user_out(u: User) -> UserAdminOut:
     from app.services.user_import import is_placeholder
     return UserAdminOut(id=u.id, employee_code=u.employee_code, full_name=u.full_name, email=u.email,
                         has_email=not is_placeholder(u.email), department_id=u.department_id,
-                        job_title=u.job_title, phone=u.phone, desk=u.desk,
+                        job_title=u.job_title, phone=u.phone, company=u.company, desk=u.desk,
                         department=u.department.name if u.department else None,
                         department_category=u.department.category if u.department else None,
                         location=u.location.name if u.location else None, is_active=u.is_active,
@@ -231,13 +232,18 @@ def list_roles(p: Principal = Depends(require("user.manage")), db: Session = Dep
 
 
 @router.get("/admin/users", response_model=Page[UserAdminOut], tags=["Administration"])
-def list_users(q: str | None = Query(None, max_length=100), page: int = Query(1, ge=1),
+def list_users(q: str | None = Query(None, max_length=100), company: str | None = Query(None, max_length=60),
+               page: int = Query(1, ge=1),
                page_size: int = Query(25, ge=1, le=100), p: Principal = Depends(require("user.manage")),
                db: Session = Depends(get_db)):
     stmt = select(User)
     if q:
         like = f"%{q}%"
         stmt = stmt.where(or_(User.full_name.ilike(like), User.email.ilike(like), User.employee_code.ilike(like)))
+    if company == "none":
+        stmt = stmt.where(User.company.is_(None))
+    elif company:
+        stmt = stmt.where(User.company == company)
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     from sqlalchemy.orm import selectinload
     rows = db.scalars(stmt.options(selectinload(User.roles)).order_by(User.full_name)
@@ -252,6 +258,7 @@ class UserCreateIn(StrictIn):
     department_id: int | None = None
     job_title: str | None = Field(None, max_length=120)
     phone: str | None = Field(None, max_length=30)
+    company: str | None = Field(None, max_length=60)
     role: str = Field(pattern="^(employee|it_admin)$")
     password: str = Field(min_length=1, max_length=200)
     desk: str | None = Field(None, pattern="^(it|erp)$")   # IT administrators: IT or ERP-IT department
@@ -270,12 +277,13 @@ def create_user(data: UserCreateIn, p: Principal = Depends(require("user.manage"
         raise BusinessRuleError("This employee code is already used.", details=[{"field": "employee_code"}])
     if data.department_id and not db.get(Department, data.department_id):
         raise BusinessRuleError("Select a valid department.", details=[{"field": "department_id"}])
+    company = _company(data.company)
     problems = validate_password_strength(data.password)
     if problems:
         raise BusinessRuleError("Password must contain " + ", ".join(problems) + ".", details=[{"field": "password"}])
     role = db.scalar(select(Role).where(Role.code == data.role))
     u = User(full_name=data.full_name.strip(), email=email, employee_code=data.employee_code.strip(),
-             department_id=data.department_id, job_title=data.job_title, phone=data.phone,
+             department_id=data.department_id, job_title=data.job_title, phone=data.phone, company=company,
              timezone=get_settings().app_timezone,
              desk=(data.desk or "it") if data.role == "it_admin" else None)
     set_user_password(u, data.password)
@@ -286,6 +294,14 @@ def create_user(data: UserCreateIn, p: Principal = Depends(require("user.manage"
     db.commit()
     db.refresh(u)
     return _user_out(u)
+
+
+def _company(value: str | None) -> str | None:
+    from app.core.companies import normalize_company
+    try:
+        return normalize_company(value)
+    except ValueError as e:
+        raise BusinessRuleError(str(e), details=[{"field": "company"}]) from None
 
 
 def _unique_placeholder(db: Session, code: str) -> str:
@@ -391,6 +407,7 @@ class UserUpdateIn(StrictIn):
     department_id: int | None = None
     job_title: str | None = Field(None, max_length=120)
     phone: str | None = Field(None, max_length=30)
+    company: str | None = Field(None, max_length=60)
     desk: str | None = Field(None, pattern="^(it|erp)$")
 
 
@@ -421,6 +438,8 @@ def update_user(uid: int, data: UserUpdateIn, p: Principal = Depends(require("us
         u.department_id = fields["department_id"]
     if "desk" in fields:
         u.desk = fields["desk"]
+    if "company" in fields:
+        u.company = _company(fields["company"])
     for k in ("job_title", "phone"):
         if k in fields:
             setattr(u, k, (fields[k] or "").strip() or None)

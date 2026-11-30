@@ -25,7 +25,7 @@ STATUS_FONT = {"RESOLVED": "157A52", "CLOSED": "55657A", "CANCELLED": "55657A", 
 COLUMNS = [
     ("Ticket No.", 17), ("Raised on", 17), ("IT team", 12), ("Category", 28), ("Subcategory", 22),
     ("Subject", 46), ("Status", 17), ("Priority", 12), ("Raised by", 22), ("Employee ID", 13),
-    ("Dept. category", 20), ("Department", 24), ("Assigned to", 22), ("Assignee ID", 13), ("Resolved on", 17),
+    ("Company", 19), ("Dept. category", 20), ("Department", 24), ("Assigned to", 22), ("Assignee ID", 13), ("Resolved on", 17),
     ("Resolution notes", 40), ("Root cause", 34), ("Deadline", 12),
     ("Attachments", 13), ("File names", 34), ("Attachment link", 18),
 ]
@@ -100,6 +100,7 @@ def build_ticket_workbook(tickets, *, tz: str, company: str, title: str, filters
             f"{t.priority.code} · {t.priority.name}",
             t.requester.full_name if t.requester else "",
             t.requester.employee_code if t.requester else "",
+            (t.requester.company if t.requester else None) or "",
             (_dept(t).category or "") if _dept(t) else "",
             _dept(t).name if _dept(t) else "",
             t.assignee.full_name if t.assignee else "Unassigned",
@@ -176,7 +177,8 @@ def build_ticket_workbook(tickets, *, tz: str, company: str, title: str, filters
     s["A1"] = f"{company} — summary"
     s["A1"].font = Font(size=14, bold=True, color=NAVY)
     rows = [("Total tickets", len(tickets))]
-    for label, key in (("By IT team", lambda t: DESK_NAME.get(t.desk, t.desk)),
+    for label, key in (("By company", lambda t: (t.requester.company if t.requester else None) or "Not set"),
+                       ("By IT team", lambda t: DESK_NAME.get(t.desk, t.desk)),
                        ("By status", lambda t: t.status.name), ("By priority", lambda t: t.priority.code),
                        ("By department category", lambda t: (_dept(t).category if _dept(t) else None) or "Not set")):
         counts: dict[str, int] = {}

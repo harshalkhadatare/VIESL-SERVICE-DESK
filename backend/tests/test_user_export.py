@@ -38,12 +38,12 @@ def test_export_lists_everyone_with_system_id(client):
     wb = load_workbook(io.BytesIO(r.content))
     ws = wb["Users"]
     head = [c.value for c in ws[1]]
-    assert head[:8] == ["FULL_NAME *", "EMPLOYEE_ID *", "DEPARTMENT_CATEGORY", "DEPARTMENT", "COMPANY_EMAIL",
+    assert head[:9] == ["FULL_NAME *", "EMPLOYEE_ID *", "COMPANY", "DEPARTMENT_CATEGORY", "DEPARTMENT", "COMPANY_EMAIL",
                         "JOB_TITLE", "PHONE", "IT_DEPARTMENT"]
-    assert head[8:] == ["STATUS", "ROLES (read only)", "LAST_SIGN_IN (read only)", "SYSTEM_ID (do not change)"]
+    assert head[9:] == ["STATUS", "ROLES (read only)", "LAST_SIGN_IN (read only)", "SYSTEM_ID (do not change)"]
     with SessionLocal() as db:
         total = len(db.scalars(select(User)).all())
-    assert sum(1 for r in range(2, ws.max_row + 1) if ws.cell(row=r, column=12).value) == total
+    assert sum(1 for r in range(2, ws.max_row + 1) if ws.cell(row=r, column=13).value) == total
     with SessionLocal() as db:
         assert db.scalar(select(AuditLog).where(AuditLog.action == "admin.users_export"))
 

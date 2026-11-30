@@ -67,9 +67,19 @@ export async function render(root, { onLogin }) {
 
   const form = $("#login-form", root);
   const err = $("#login-error", root);
+  let why = null;
+  try { why = sessionStorage.getItem("sd-signed-out"); } catch { /* storage blocked */ }
+  // cleared a moment later, not at once: the router may draw this page twice while signing out
+  if (why) setTimeout(() => { try { sessionStorage.removeItem("sd-signed-out"); } catch { /* storage blocked */ } }, 3000);
+  if (why) {
+    err.hidden = false;
+    err.className = "notice info";
+    err.lastElementChild.textContent = why;
+  }
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     err.hidden = true;
+    err.className = "notice danger";
     const email = form.email.value.trim(), password = form.password.value;
     if (!email || !password) { err.hidden = false; err.lastElementChild.textContent = "Enter your Employee ID and password."; return; }
     const btn = $("button[type=submit]", form);

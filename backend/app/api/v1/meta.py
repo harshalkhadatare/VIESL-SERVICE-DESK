@@ -160,6 +160,13 @@ def it_admins(p: Principal = Depends(require_any("ticket.assign", "ticket.view_r
                      open_tickets=loads.get(u.id, 0)) for u in staff]
 
 
+@router.get("/meta/companies", response_model=list[str])
+def companies(p: Principal = Depends(get_principal)):
+    """The group companies a person can belong to (pick list for users, filter for tickets)."""
+    from app.core.companies import COMPANIES
+    return COMPANIES
+
+
 @router.get("/departments", response_model=list[dict])
 def departments(p: Principal = Depends(require_any("dashboard.ops", "user.manage")), db: Session = Depends(get_db)):
     """Active departments for the pick lists, plus inactive ones (flagged) so a user's old department still shows."""

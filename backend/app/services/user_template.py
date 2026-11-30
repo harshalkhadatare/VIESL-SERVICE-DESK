@@ -19,6 +19,8 @@ ROWS = 1000   # rows prepared with dropdowns
 COLUMNS = [
     ("FULL_NAME", 28, True, "Full name, e.g. Ramesh Patil."),
     ("EMPLOYEE_ID", 15, True, "Employee ID — used to sign in. Must be unique."),
+    ("COMPANY", 20, False, "Which company the person belongs to: Vision Infra, Bright Vision Infra or Global Infra. "
+                           "Pick from the list."),
     ("DEPARTMENT_CATEGORY", 22, False, "Filled automatically when you pick a DEPARTMENT — no need to type."),
     ("DEPARTMENT", 30, False, "Pick from the list. The category fills in by itself."),
     ("COMPANY_EMAIL", 32, False, "Optional. Ticket updates are emailed here. Several people may share one."),
@@ -79,7 +81,10 @@ def build_user_template(db: Session, company: str = "", users=None) -> bytes:
                              error="Pick a department from the list. A new name will create a new department.")
     dv_desk = DataValidation(type="list", formula1='"IT,ERP-IT"', allow_blank=True,
                              showErrorMessage=True, errorTitle="IT department", error="Choose IT or ERP-IT.")
-    lists = {C["DEPARTMENT"]: dv_dept, C["IT_DEPARTMENT"]: dv_desk}
+    from app.core.companies import COMPANIES
+    dv_company = DataValidation(type="list", formula1='"' + ",".join(COMPANIES) + '"', allow_blank=True,
+                                showErrorMessage=True, errorTitle="Company", error="Pick a company from the list.")
+    lists = {C["DEPARTMENT"]: dv_dept, C["IT_DEPARTMENT"]: dv_desk, C["COMPANY"]: dv_company}
     if export:
         lists[get_column_letter(len(COLUMNS) + 1)] = DataValidation(
             type="list", formula1='"Active,Inactive"', allow_blank=True, showErrorMessage=True,
@@ -106,7 +111,7 @@ def build_user_template(db: Session, company: str = "", users=None) -> bytes:
         ro = PatternFill("solid", fgColor=GREY)
         for r, u in enumerate(users, start=2):
             codes = sorted(u.role_codes, key=lambda c: rank.get(c, 99))
-            vals = {"FULL_NAME": u.full_name, "EMPLOYEE_ID": u.employee_code,
+            vals = {"FULL_NAME": u.full_name, "EMPLOYEE_ID": u.employee_code, "COMPANY": u.company,
                     "DEPARTMENT": u.department.name if u.department else None,
                     "COMPANY_EMAIL": None if is_placeholder(u.email) else u.email, "JOB_TITLE": u.job_title,
                     "PHONE": u.phone,
@@ -140,15 +145,17 @@ def build_user_template(db: Session, company: str = "", users=None) -> bytes:
     ex = wb.create_sheet("Example")
     _header(ex, 1, COLUMNS)
     pick = lambda k: depts[min(k, len(depts) - 1)] if depts else None  # noqa: E731
-    samples = [   # full name, employee ID, department, email, job title, phone, IT department
-        ("Ramesh Patil (sample)", "90001", pick(0), "ramesh.patil@example.com", "Accountant", "9876543210", None),
-        ("Sunita Jadhav (sample)", "90002", pick(10), None, "Site Engineer", None, None),
-        ("Vikas More (sample)", "90003", pick(6), "it.team@example.com", "ERP Executive", None, "ERP-IT"),
-        ("Pooja Shinde (sample)", "90004", pick(6), "it.team@example.com", "System Administrator", None, "IT"),
+    samples = [   # full name, employee ID, company, department, email, job title, phone, IT department
+        ("Ramesh Patil (sample)", "90001", "Vision Infra", pick(0), "ramesh.patil@example.com", "Accountant",
+         "9876543210", None),
+        ("Sunita Jadhav (sample)", "90002", "Bright Vision Infra", pick(10), None, "Site Engineer", None, None),
+        ("Vikas More (sample)", "90003", "Global Infra", pick(6), "it.team@example.com", "ERP Executive", None, "ERP-IT"),
+        ("Pooja Shinde (sample)", "90004", "Vision Infra", pick(6), "it.team@example.com", "System Administrator", None,
+         "IT"),
     ]
-    for r, (name, uid, dep, email, job, phone, desk) in enumerate(samples, start=2):
-        for j, v in enumerate((name, uid, dep.category if dep else None, dep.name if dep else None, email, job, phone,
-                               desk), start=1):
+    for r, (name, uid, comp, dep, email, job, phone, desk) in enumerate(samples, start=2):
+        for j, v in enumerate((name, uid, comp, dep.category if dep else None, dep.name if dep else None, email, job,
+                               phone, desk), start=1):
             ex.cell(row=r, column=j, value=v)
     note = ex.cell(row=len(samples) + 3, column=1,
                    value="Example only — this sheet is NOT imported. Fill the 'Users' sheet (the first sheet).")
@@ -161,7 +168,7 @@ def build_user_template(db: Session, company: str = "", users=None) -> bytes:
         ("How to update existing users from this file" + (f" — {company}" if company else ""), "title"),
         ("", None),
         ("1. This file lists everyone in the portal. Change any cell in the 'Users' sheet: name, Employee ID, "
-         "department, email, job title, phone, IT department or STATUS (Active / Inactive).", None),
+         "company, department, email, job title, phone, IT department or STATUS (Active / Inactive).", None),
         ("2. Do NOT change the SYSTEM_ID column — it tells the portal which person each row is, so the Employee ID itself "
          "can be corrected.", None),
         ("3. Emptying a cell clears that value (an empty email means the person gets no emails).", None),
@@ -177,7 +184,8 @@ def build_user_template(db: Session, company: str = "", users=None) -> bytes:
         ("", None),
         ("1. Fill the first sheet, 'Users' — one employee per row, starting on row 2. Do not change the header row.", None),
         ("2. FULL_NAME and EMPLOYEE_ID are required (dark headers marked *). Every other column is optional.", None),
-        ("3. DEPARTMENT: pick from the dropdown. DEPARTMENT_CATEGORY fills in by itself (see the 'Departments' sheet).", None),
+        ("3. COMPANY: pick Vision Infra, Bright Vision Infra or Global Infra — tickets and tasks can then be sorted "
+         "by company. DEPARTMENT: pick from the dropdown. DEPARTMENT_CATEGORY fills in by itself (see the 'Departments' sheet).", None),
         ("4. IT_DEPARTMENT: only for IT Administrators (IT or ERP-IT). Leave it blank for employees.", None),
         ("5. Everyone gets the starting password you type on the import screen; they can change it after signing in.", None),
         ("6. COMPANY_EMAIL is optional. Without it the person can still sign in and use the portal, but gets no emails.", None),

@@ -95,6 +95,8 @@ Employees sign in with their **Employee ID** and password. Email addresses can't
 - **Privacy:** a task is visible only to its assigner and assignees, plus the Managing Director.
 
 ### General
+- **Three group companies:** every user belongs to Vision Infra, Bright Vision Infra or Global Infra. Tickets can be filtered by the requester's company, and the company appears in the user template, user export, ticket Excel/CSV (with a *By company* summary) and task Excel.
+- **Automatic sign-out after 3 hours without activity** (`IDLE_TIMEOUT_MINUTES`), also when the browser was closed.
 - Sky-themed interface with 7 colour themes and dark mode.
 - Collapsible sidebar and layout that works on phones.
 - Built-in *How to use* guide.
@@ -171,7 +173,7 @@ vision-servicedesk/
 │   │   ├── services/         # Business logic: tickets, tasks, SLA, routing, access, notifications, exports
 │   │   ├── seed.py           # Roles, permissions, categories, demo data
 │   │   └── main.py
-│   ├── alembic/versions/     # Migrations 0001 … 0016
+│   ├── alembic/versions/     # Migrations 0001 … 0017
 │   ├── tests/                # pytest suite
 │   └── requirements*.txt
 ├── frontend/
@@ -231,6 +233,7 @@ All settings come from environment variables: `backend/.env` locally, and *Proje
 | `EMAIL_ENABLED`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` | Outgoing email |
 | `ATTACHMENT_STORAGE`, `MAX_UPLOAD_MB` | Where files are stored, and the size limit |
 | `LOGIN_RATE_LIMIT_PER_MINUTE`, `MAX_FAILED_LOGINS`, `LOCKOUT_MINUTES` | Sign-in protection |
+| `IDLE_TIMEOUT_MINUTES` | Sign out after this many minutes without activity (default `180` = 3 hours; `0` = never) |
 | `ENABLE_SCHEDULER` | Background SLA jobs (on Vercel, the daily cron does this) |
 
 See [`backend/.env.example`](backend/.env.example) for the full list.
