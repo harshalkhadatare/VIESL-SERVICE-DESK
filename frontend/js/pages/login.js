@@ -51,7 +51,7 @@ export async function render(root, { onLogin }) {
         <div class="stack" style="gap:16px">
           <label class="field"><span class="lbl">Employee ID</span>
             <input type="text" name="email" autocomplete="username" autocapitalize="characters" spellcheck="false" required
-              placeholder="e.g. 12520" pattern="[^@]+" title="Enter your Employee ID (not your email address)"></label>
+              placeholder="e.g. 21686" pattern="[^@]+" title="Enter your Employee ID (not your email address)"></label>
           <label class="field"><span class="lbl">Password</span>
             <input type="password" name="password" autocomplete="current-password" required></label>
           <button class="btn primary block" type="submit" style="height:42px">Sign in</button>
