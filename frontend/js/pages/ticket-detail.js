@@ -274,13 +274,14 @@ export async function render(view, [number], query = {}) {
 
   function attachmentsCard(closed) {
     const canAdd = !closed && (t.can_work || isRequester());
-    return html`<div class="card" id="att-card"><div class="card-head"><h2>Attachments</h2><span class="hint">${attachments.length}</span></div>
+    return html`<div class="card" id="att-card"><div class="card-head"><h2>Attachments</h2><span class="hint">${attachments.length ? `${attachments.length} · in the order added` : "0"}</span></div>
       <div class="card-body">${attachments.length ? html`<div class="att-grid">${attachments.map((a, k) => html`<div class="att-tile">
           <button class="att-prev" data-view="${k}" title="View ${a.original_name}">
             <span class="att-thumb ${fileKind(a)}" data-ext="${fileExt(a)}" data-thumb="${a.id}">${icon(isImage(a) ? "image" : "file")}</span>
-            <span class="att-eye"><span>${icon("eye")} View</span></span></button>
+            <span class="att-eye"><span>${icon("eye")} View</span></span><span class="att-no" title="File ${k + 1} of ${attachments.length}">${k + 1}</span></button>
           <div class="att-info"><span class="att-name" title="${a.original_name}">${a.original_name}</span>
             <span class="att-sub">${fileSize(a.size_bytes)} · ${a.uploader.full_name}</span>
+            <span class="att-sub" title="${fmtDate(a.created_at)}">${icon("clock")} ${fmtDate(a.created_at)}</span>
             ${a.is_internal ? html`<span class="tag-internal">${icon("lock")} internal</span>` : ""}</div>
           <div class="att-acts">
             <button data-view="${k}" title="View">${icon("eye")}View</button>

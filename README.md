@@ -71,7 +71,7 @@ Employees sign in with their **Employee ID** and password. Email addresses can't
 - **Automatic routing:** a rules engine sends each ticket to the right support group using round-robin or least-loaded assignment. Admins can reassign from the ⋮ menu on any ticket row.
 - **Full lifecycle:** status transitions are configured in the database. Some changes need a reason. Resolution and closure are separate steps, with a reopen window and cancel.
 - **Conversation:** public replies and private internal notes, the complete change history, and related or duplicate ticket links. Related tickets are shown at the top of *Details*. Employees can rate the service.
-- **SLA engine:** runs on a business calendar of working hours, working days and holidays. The clock pauses when it should and never resets. There are breach warnings, escalation, and auto-close, which never applies to protected categories.
+- **SLA engine:** runs on a business calendar of working hours, working days and holidays. The clock **holds** while a ticket is *Pending Employee*, *Pending Vendor* or *Pending Approval*, and only office time counts (Monday–Saturday, 9:30 AM – 6:30 PM IST, minus holidays). It never resets. There are breach warnings, escalation, and auto-close, which never applies to protected categories.
   - Default targets: P1 1 h response / 9 h resolve, P2 4 h / 27 h, P3 8 h / 45 h.
 - **Dashboards and reports:**
   - an operations dashboard with live and period metrics, trend, mix and workload, switchable between IT, ERP-IT and All;
@@ -173,7 +173,7 @@ vision-servicedesk/
 │   │   ├── services/         # Business logic: tickets, tasks, SLA, routing, access, notifications, exports
 │   │   ├── seed.py           # Roles, permissions, categories, demo data
 │   │   └── main.py
-│   ├── alembic/versions/     # Migrations 0001 … 0019
+│   ├── alembic/versions/     # Migrations 0001 … 0020
 │   ├── tests/                # pytest suite
 │   └── requirements*.txt
 ├── frontend/

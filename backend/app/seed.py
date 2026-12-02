@@ -88,7 +88,7 @@ STATUSES = [  # code, name, is_open, pauses_sla
     ("NEW", "New", True, False), ("SUBMITTED", "Submitted", True, False), ("TRIAGED", "Triaged", True, False),
     ("ASSIGNED", "Assigned", True, False), ("IN_PROGRESS", "In Progress", True, False),
     ("PENDING_EMPLOYEE", "Pending Employee", True, True), ("PENDING_APPROVAL", "Pending Approval", True, True),
-    ("PENDING_VENDOR", "Pending Vendor", True, False), ("PENDING_CHANGE", "Pending Change", True, False),
+    ("PENDING_VENDOR", "Pending Vendor", True, True), ("PENDING_CHANGE", "Pending Change", True, False),
     ("RESOLVED", "Resolved", False, True), ("REOPENED", "Reopened", True, False),
     ("CLOSED", "Closed", False, True), ("CANCELLED", "Cancelled", False, True),
 ]
@@ -257,8 +257,9 @@ def seed_reference(db: Session) -> None:
     _fold_legacy_roles(db)
     _give_task_roles(db)
     for i, (code, name, is_open, pauses) in enumerate(STATUSES):
-        _get_or_create(db, TicketStatus, {"code": code}, name=name, is_open=is_open, pauses_sla=pauses,
-                       sort_order=i * 10)
+        st, _ = _get_or_create(db, TicketStatus, {"code": code}, name=name, is_open=is_open, pauses_sla=pauses,
+                               sort_order=i * 10)
+        st.pauses_sla = pauses   # which statuses hold the SLA clock is decided here, not edited in the app
     db.flush()
     for f, t, actor, reason in TRANSITIONS:
         _get_or_create(db, StatusTransition, {"from_code": f, "to_code": t, "actor": actor}, requires_reason=reason)
@@ -273,6 +274,8 @@ def seed_reference(db: Session) -> None:
     cal, created = _get_or_create(db, BusinessCalendar, {"name": "Head Office (IST)"}, timezone="Asia/Kolkata",
                                   work_start=time(9, 30), work_end=time(18, 30), working_days="1111110",
                                   is_default=True)
+    # Office hours for SLA: Monday–Saturday, 9:30 AM – 6:30 PM (India time). Holidays stay as configured.
+    cal.timezone, cal.work_start, cal.work_end, cal.working_days = "Asia/Kolkata", time(9, 30), time(18, 30), "1111110"
     if created:  # national holidays only — add company/state holidays in admin configuration
         for d, n in [(date(2026, 1, 26), "Republic Day"), (date(2026, 8, 15), "Independence Day"),
                      (date(2026, 10, 2), "Gandhi Jayanti"), (date(2027, 1, 26), "Republic Day")]:

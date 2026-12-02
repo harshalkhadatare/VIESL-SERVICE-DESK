@@ -66,8 +66,15 @@ def test_task_attachments_private_and_removable(client):
     assert client.get(f"{API}/{n}/attachments/{png['id']}", headers=auth("admin")).status_code == 404
     assert client.get(f"{API}/{n}/attachments", headers=auth("admin")).status_code == 404
     assert _up(client, auth("admin"), n, "x.png", PNG).status_code == 404
-    # the employee can't remove the manager's file; the manager (assigner) can remove anything
-    assert client.delete(f"{API}/{n}/attachments/{xl['id']}", headers=_hdr(emp)).status_code == 403
+    # files stay once added: not even the person who added one, nor the assigner, can remove it
+    assert d["can"]["remove_files"] is False
+    assert client.delete(f"{API}/{n}/attachments/{png['id']}", headers=_hdr(emp)).status_code == 403
+    assert client.delete(f"{API}/{n}/attachments/{xl['id']}", headers=_hdr(mgr)).status_code == 403
+    # only an IT administrator who is on the task can remove a file
+    grant_role("v3.mgr.att@visioninfra.co.in", "it_admin")
+    from app.api.deps import forget_access
+    forget_access(mgr)
+    assert client.get(f"{API}/{n}", headers=_hdr(mgr)).json()["can"]["remove_files"] is True
     assert client.delete(f"{API}/{n}/attachments/{png['id']}", headers=_hdr(mgr)).status_code == 204
     left = client.get(f"{API}/{n}/attachments", headers=_hdr(emp)).json()
     assert [a["id"] for a in left] == [xl["id"]]

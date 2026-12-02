@@ -778,10 +778,15 @@ def add_attachment(db: Session, p: Principal, t: Task, meta: dict, data: bytes |
     return a
 
 
+def can_remove_files(p: Principal, t: Task) -> bool:
+    """Files stay once added — even the person who added one can't remove it. Only an IT administrator on the
+    task can remove a wrong or sensitive file (the removal is recorded in the conversation)."""
+    return is_participant(p, t) and "it_admin" in p.roles
+
+
 def remove_attachment(db: Session, p: Principal, t: Task, a: TaskAttachment) -> str:
-    """The person who added the file, or the person who assigned the task, can remove it."""
-    if not is_participant(p, t) or (a.uploaded_by != p.id and t.assigner_id != p.id):
-        raise Forbidden("Only the person who added this file (or who assigned the task) can remove it.")
+    if not can_remove_files(p, t):
+        raise Forbidden("Only IT administrators can remove attachments.")
     stored, name = a.stored_name, a.original_name
     blob = db.get(TaskAttachmentBlob, a.id)
     if blob is not None:
@@ -850,7 +855,7 @@ def task_detail(db: Session, p: Principal, t: Task) -> dict:
             "submit": member and t.status in ("not_started", "in_progress"),
             "request_extension": member and t.is_open and not t.requested_due_at and t.due_at is not None,
             "comment": read and t.is_open,
-            "attach": can_attach(p, t),
+            "attach": can_attach(p, t), "remove_files": can_remove_files(p, t),
             "edit": manage and t.is_open, "edit_text": part and manage and t.is_open,
             "approve": owner and t.status == "waiting_approval",
             "send_back": owner and t.status in ("waiting_approval", "completed"),

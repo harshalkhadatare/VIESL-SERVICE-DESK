@@ -280,7 +280,7 @@ def export_xlsx(f: ListFilters = Depends(list_filters), sort: str = "created_des
     for i in range(0, len(ids), 900):    # one query per 900 tickets, not one per ticket
         for tid, name in db.execute(select(TicketAttachment.ticket_id, TicketAttachment.original_name)
                                     .where(TicketAttachment.ticket_id.in_(ids[i:i + 900]))
-                                    .order_by(TicketAttachment.created_at)):
+                                    .order_by(TicketAttachment.created_at, TicketAttachment.id)):
             files.setdefault(tid, []).append(name)
     data = build_ticket_workbook(rows, tz=p.user.timezone, company=get_settings().company_name, title=title,
                                  filters_text=", ".join(shown), files=files, base_url=get_settings().app_base_url)
@@ -449,7 +449,7 @@ def _attachments(db: Session, p: Principal, t: Ticket):
     stmt = select(TicketAttachment).where(TicketAttachment.ticket_id == t.id)
     if not _sees_internal(p, t):
         stmt = stmt.where(TicketAttachment.is_internal.is_(False))
-    return db.scalars(stmt.order_by(TicketAttachment.created_at)).all()
+    return db.scalars(stmt.order_by(TicketAttachment.created_at, TicketAttachment.id)).all()
 
 
 @router.post("/{number}/attachments", response_model=AttachmentOut, status_code=201)
@@ -526,7 +526,8 @@ def download_attachment(number: str, attachment_id: int,
 @router.delete("/{number}/attachments/{attachment_id}", status_code=204)
 def delete_attachment(number: str, attachment_id: int, p: Principal = Depends(get_principal),
                       db: Session = Depends(get_db)):
-    """IT administrators working the ticket can remove a wrong or sensitive file. Employees cannot."""
+    """Files stay once added — the person who added one can't remove it (unless they are IT staff working the
+    ticket). IT administrators working the ticket can remove a wrong or sensitive file; it is recorded."""
     t = get_visible_ticket(db, p, number)
     if not can_work_ticket(p, t):
         raise Forbidden("Only IT administrators can remove attachments.")

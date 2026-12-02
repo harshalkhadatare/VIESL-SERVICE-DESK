@@ -831,16 +831,16 @@ function fileChip(t, e) {
 
 function filesCard(t) {
   const files = t.attachments || [], c = t.can;
-  const mayDelete = (a) => a.uploader?.id === state.me.id || t.assigner.id === state.me.id;
+  const mayDelete = () => !!t.can.remove_files;
   if (!files.length && !c.attach) return "";
-  return html`<div class="card" id="tk-files"><div class="card-head"><h2>${icon("clip")} Files</h2><span class="hint">${files.length}</span></div>
-    <div class="card-body">${files.length ? html`<div class="tk-files">${files.map((a, k) => html`<div class="tk-frow">
+  return html`<div class="card" id="tk-files"><div class="card-head"><h2>${icon("clip")} Files</h2><span class="hint">${files.length ? `${files.length} · in the order added` : "0"}</span></div>
+    <div class="card-body">${files.length ? html`<div class="tk-files">${files.map((a, k) => html`<div class="tk-frow"><span class="tk-fno">${k + 1}</span>
         <button type="button" class="tk-file-thumb ${isPdf(a) ? "pdf" : ""}" data-thumb="${a.id}" data-fv="${k}" title="View">${icon(fileIcon(a))}</button>
         <div class="tk-finfo"><button type="button" class="linklike" data-fv="${k}" title="${a.original_name}">${a.original_name}</button>
-          <span>${fileSize(a.size_bytes)} · ${a.uploader?.full_name || ""} · ${fmtRelative(a.created_at)}</span></div>
+          <span>${fileSize(a.size_bytes)} · ${a.uploader?.full_name || ""} · <span title="${fmtRelative(a.created_at)}">${fmtDate(a.created_at)}</span></span></div>
         <div class="tk-facts"><button type="button" class="tk-icon" data-fv="${k}" title="View">${icon("eye")}</button>
           <button type="button" class="tk-icon" data-fdl="${k}" title="Download">${icon("download")}</button>
-          ${mayDelete(a) ? html`<button type="button" class="tk-icon danger" data-fdel="${k}" title="Remove">${icon("trash")}</button>` : ""}</div></div>`)}</div>`
+          ${mayDelete(a) ? html`<button type="button" class="tk-icon danger" data-fdel="${k}" title="Remove (IT administrators only)">${icon("trash")}</button>` : ""}</div></div>`)}</div>`
       : html`<p class="muted small" style="margin:0">No files yet.</p>`}
       ${c.attach ? html`<div class="drop-row" style="margin-top:12px"><div class="dropzone" data-attach tabindex="0" role="button">${icon("clip")} Add a file</div>
         <button type="button" class="btn paste-btn" id="tk-paste" title="Paste a screenshot or copied image (or press Ctrl+V)">${icon("clipboard")} Paste</button></div>
@@ -951,7 +951,7 @@ export async function renderDetail(view, [number], query = {}) {
   }
 
   const openFile = (k) => openViewer({ number, files: t.attachments.slice(), index: k,
-    canDelete: (a) => a.uploader?.id === state.me.id || t.assigner.id === state.me.id, onDeleted: () => reload() });
+    canDelete: () => !!t.can.remove_files, onDeleted: () => reload() });
   async function sendFiles(list, msg) {
     if (!t.can.attach) return toast("Files can't be added to this task.", "info");
     let ok = 0;
