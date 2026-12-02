@@ -17,8 +17,10 @@ IST = ZoneInfo("Asia/Kolkata")
 def test_pending_statuses_hold_the_clock():
     with SessionLocal() as db:
         holds = {s.code for s in db.scalars(select(TicketStatus).where(TicketStatus.pauses_sla.is_(True)))}
-    assert {"PENDING_EMPLOYEE", "PENDING_VENDOR", "PENDING_APPROVAL"} <= holds
-    assert not {"SUBMITTED", "ASSIGNED", "IN_PROGRESS", "PENDING_CHANGE"} & holds
+    assert {"PENDING_EMPLOYEE", "PENDING_VENDOR", "PENDING_APPROVAL", "PENDING_CHANGE"} <= holds
+    assert not {"SUBMITTED", "ASSIGNED", "IN_PROGRESS"} & holds
+    with SessionLocal() as db:
+        assert db.scalar(select(TicketStatus.name).where(TicketStatus.code == "PENDING_CHANGE")) == "Pending"
 
 
 def test_office_hours_monday_to_saturday_930_to_1830():
@@ -74,3 +76,14 @@ def test_pending_approval_holds_too(client):
     d = client.post(f"{API}/{t['number']}/status", headers=auth("admin"), json={
         "to_status": "PENDING_APPROVAL", "reason": "Manager approval", "expected_version": d["version"]}).json()
     assert d["sla"]["is_paused"] is True
+
+
+def test_pending_holds_too(client):
+    t = make_ticket(client, code="ERP_APP", impact=2, urgency=2)
+    d = client.post(f"{API}/{t['number']}/status", headers=auth("admin"), json={
+        "to_status": "IN_PROGRESS", "expected_version": t["version"]}).json()
+    d = client.post(f"{API}/{t['number']}/status", headers=auth("admin"), json={
+        "to_status": "PENDING_CHANGE", "reason": "Waiting for the change window", "expected_version": d["version"]})
+    assert d.status_code == 200, d.text
+    d = d.json()
+    assert d["status"]["name"] == "Pending" and d["sla"]["is_paused"] is True

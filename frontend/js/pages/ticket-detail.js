@@ -246,7 +246,7 @@ export async function render(view, [number], query = {}) {
     const cur = STEP_OF[t.status.code] ?? 0;
     const when = [t.created_at, t.assigned_at, t.first_response_at, t.resolved_at, t.closed_at];
     const waiting = { PENDING_EMPLOYEE: isRequester() ? "Waiting for you" : "Waiting for employee", PENDING_VENDOR: "Waiting for vendor",
-      PENDING_APPROVAL: "Waiting for approval", PENDING_CHANGE: "Waiting for change", REOPENED: "Reopened" }[t.status.code];
+      PENDING_APPROVAL: "Waiting for approval", PENDING_CHANGE: "Pending", REOPENED: "Reopened" }[t.status.code];
     return html`<ol class="progress" aria-label="Ticket progress">${STEPS.map((name, i) => html`
       <li class="${i < cur ? "done" : i === cur ? "now" : ""} ${i === cur && i < 4 && t.status.code !== "RESOLVED" ? "pulse" : ""}">
         <span class="pg-dot">${i < cur || (i === cur && i === 4) ? icon("check") : i + 1}</span>

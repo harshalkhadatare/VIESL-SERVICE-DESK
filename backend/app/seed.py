@@ -88,7 +88,7 @@ STATUSES = [  # code, name, is_open, pauses_sla
     ("NEW", "New", True, False), ("SUBMITTED", "Submitted", True, False), ("TRIAGED", "Triaged", True, False),
     ("ASSIGNED", "Assigned", True, False), ("IN_PROGRESS", "In Progress", True, False),
     ("PENDING_EMPLOYEE", "Pending Employee", True, True), ("PENDING_APPROVAL", "Pending Approval", True, True),
-    ("PENDING_VENDOR", "Pending Vendor", True, True), ("PENDING_CHANGE", "Pending Change", True, False),
+    ("PENDING_VENDOR", "Pending Vendor", True, True), ("PENDING_CHANGE", "Pending", True, True),
     ("RESOLVED", "Resolved", False, True), ("REOPENED", "Reopened", True, False),
     ("CLOSED", "Closed", False, True), ("CANCELLED", "Cancelled", False, True),
 ]
@@ -259,7 +259,7 @@ def seed_reference(db: Session) -> None:
     for i, (code, name, is_open, pauses) in enumerate(STATUSES):
         st, _ = _get_or_create(db, TicketStatus, {"code": code}, name=name, is_open=is_open, pauses_sla=pauses,
                                sort_order=i * 10)
-        st.pauses_sla = pauses   # which statuses hold the SLA clock is decided here, not edited in the app
+        st.name, st.pauses_sla = name, pauses   # names and which statuses hold the SLA are decided here
     db.flush()
     for f, t, actor, reason in TRANSITIONS:
         _get_or_create(db, StatusTransition, {"from_code": f, "to_code": t, "actor": actor}, requires_reason=reason)

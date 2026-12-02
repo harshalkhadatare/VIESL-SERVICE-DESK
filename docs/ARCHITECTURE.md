@@ -132,7 +132,7 @@ vision-servicedesk/
 1. Working calendar: Monday–Saturday, 09:30–18:30 IST; only fixed national holidays are seeded — add company/state holidays.
 2. SLA targets (business minutes): P1 30/240, P2 60/540, P3 240/1620, P4 480/2700; Security P1 15/180. These are examples to be confirmed by IT management.
 3. New tickets start in **Submitted**; **New** is reserved for future email-to-ticket intake.
-4. Pauses: Pending Employee, Pending Approval, Resolved, Closed, Cancelled pause the SLA. Pending Vendor / Pending Change do **not** pause by default (configurable in `ticket_statuses.pauses_sla`).
+4. Pauses: Pending Employee, Pending Vendor, Pending Approval and Pending hold the SLA clock (and Resolved, Closed, Cancelled stop it). Only office time counts: Monday–Saturday 9:30–18:30 IST, minus holidays.
 5. Two IT departments: **IT** and **ERP-IT** (`categories.desk`, `tickets.desk` = it/erp/both, `users.desk` for administrators). Categories ERP_APP, ERP_DATA, ERP_REPORT, DB_INTEG and ENHANCE belong to ERP-IT. Two roles only: Employee and IT Administrator. IT administrators belong to support teams (ERP, Infrastructure, End-User Computing, Service Desk, Security) used for automatic routing; any administrator can assign any ticket.
 5b. Resolving needs resolution notes (5+ characters, the employee sees them) and a root cause (3+ characters,
    IT only). Both appear in the Excel and CSV reports, next to the requester's department category and department.
