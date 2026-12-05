@@ -25,7 +25,7 @@ There are exactly **two roles**. All checks run on the server for every request.
 Rules
 - Tickets can only be assigned to active users with the IT Administrator role.
 - Employees only ever see tickets they raised themselves (enforced on the server; checked on every start-up).
-- Employees never see internal notes, internal attachments or root-cause notes.
+- Internal notes, internal attachments and root-cause notes are for **IT administrators only**: employees, Manager L1/L2 and the Managing Director never see or write them, and they are left out of everyone else's Excel/CSV exports.
 - Tickets an employee cannot see return **404**, so ticket numbers cannot be guessed.
 - An administrator cannot remove their own administrator role, deactivate or delete themselves, or delete the last active IT Administrator.
 - Roles from earlier versions (engineer, team lead, management, department viewer) are converted automatically the

@@ -34,7 +34,7 @@ PERMISSIONS = {
     "ticket.create": "Raise tickets", "ticket.view_own": "View own tickets",
     "ticket.view_department": "View tickets of own department (explicit grant)",
     "ticket.view_group": "View tickets of own support groups / assigned", "ticket.view_all": "View all tickets",
-    "ticket.view_internal": "Read internal notes (auditors)", "ticket.work": "Work on tickets",
+    "ticket.view_internal": "Read internal notes (IT administrators only)", "ticket.work": "Work on tickets",
     "ticket.accept": "Self-assign queued tickets", "ticket.assign": "Assign / reassign within led groups",
     "ticket.escalate": "Escalate to another group", "ticket.set_priority": "Change priority",
     "ticket.comment_internal": "Write internal notes", "ticket.link": "Link related/duplicate tickets",
@@ -50,7 +50,8 @@ PERMISSIONS = {
     "task.view_all": "See every task in the company, with its messages and files (Managing Director only)",
 }
 _EMP = ["ticket.create", "ticket.view_own", "kb.view"]
-_SEE_ALL_TICKETS = ["ticket.view_all", "ticket.view_internal", "ticket.comment_any", "dashboard.ops", "report.export"]
+# Internal notes are NOT included: only IT administrators read and write them (see access.sees_internal)
+_SEE_ALL_TICKETS = ["ticket.view_all", "ticket.comment_any", "dashboard.ops", "report.export"]
 ROLES = {
     # Employee: IT Service Desk only — raise and follow their own tickets. No Task management.
     "employee": ("Employee", "Raise and track own tickets, read the knowledge base (no Task management)", _EMP),

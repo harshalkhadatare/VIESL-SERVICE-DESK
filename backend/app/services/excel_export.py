@@ -49,8 +49,9 @@ def _sla(t) -> str:
 
 
 def build_ticket_workbook(tickets, *, tz: str, company: str, title: str, filters_text: str,
-                          files: dict | None = None, base_url: str = "") -> bytes:
-    """files = {ticket_id: [file names]}; the link opens the ticket's files in the portal (sign-in required)."""
+                          files: dict | None = None, base_url: str = "", internal: bool = False) -> bytes:
+    """files = {ticket_id: [file names]}; the link opens the ticket's files in the portal (sign-in required).
+    internal=False (anyone but an IT administrator): the root cause, an internal field, is left out."""
     files = files or {}
     z = ZoneInfo(tz)
     wb = Workbook()
@@ -107,7 +108,7 @@ def build_ticket_workbook(tickets, *, tz: str, company: str, title: str, filters
             t.assignee.employee_code if t.assignee else "",
             t.resolved_at.astimezone(z).replace(tzinfo=None) if t.resolved_at else None,
             t.resolution_notes or "",
-            t.root_cause or "",
+            (t.root_cause or "") if internal else "IT only",
             _sla(t),
             f"Yes ({len(files.get(t.id, []))})" if files.get(t.id) else "No",
             ", ".join(files.get(t.id, [])),
@@ -139,7 +140,9 @@ def build_ticket_workbook(tickets, *, tz: str, company: str, title: str, filters
         sla = ws.cell(row=r, column=COL["Deadline"])
         sla.font = Font(name="Calibri", size=10.5, bold=True,
                         color={"Late": "B42318", "Overdue": "B42318", "On time": "157A52", "On track": "157A52"}.get(sla.value, "55657A"))
-        if t.status_code in ("RESOLVED", "CLOSED") and not t.root_cause:
+        if not internal:
+            ws.cell(row=r, column=COL["Root cause"]).font = Font(name="Calibri", size=10.5, italic=True, color="98A2B3")
+        elif t.status_code in ("RESOLVED", "CLOSED") and not t.root_cause:
             rc = ws.cell(row=r, column=COL["Root cause"], value="Not recorded")
             rc.font = Font(name="Calibri", size=10.5, italic=True, color="B42318")
         if not t.assignee:

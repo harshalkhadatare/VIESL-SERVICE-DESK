@@ -122,7 +122,7 @@ vision-servicedesk/
 ## 5. Important security & operational decisions
 - Permissions are checked on the server for every endpoint (`require(...)` dependencies) **and** every ticket query is filtered by `ticket_visibility_clause()`; the UI only hides buttons as a convenience.
 - Requester, department and location are taken from the authenticated user — never from the request body.
-- Internal notes, internal attachments, internal history entries and root cause are filtered out for non-staff at the query level, including in related-ticket lists, search and exports.
+- Internal notes, internal attachments, internal history entries and root cause are filtered out for everyone except IT administrators (not even the Managing Director) at the query level, including in related-ticket lists, search and exports.
 - Priority changes re-target the SLA from the **original** start time; status changes only pause/resume. Nobody can reset the clock.
 - Protected categories (Security Incident, Employee Exit) are never auto-closed.
 - Background jobs are idempotent (dedupe keys, flags) so overlapping runs or restarts cannot double-notify.

@@ -23,7 +23,7 @@ Legend: ✅ implemented & tested · ☑ implemented (configuration/operational) 
 - ✅ Server-side permission checks on every endpoint; role/permission data in DB
 - ✅ Row-level visibility filter applied to list, detail, search, export, related tickets, attachments, comments, history
 - ✅ 404 for unauthorised tickets (no enumeration)
-- ✅ Internal notes / internal attachments / root cause hidden from requesters
+- ✅ Internal notes / internal attachments / root cause visible to IT administrators only (hidden from requesters, managers and the Managing Director, and from their exports)
 - ✅ Protected fields cannot be set by clients (`extra="forbid"`), requester identity derived from session
 - ✅ Admin cannot remove own admin role or deactivate self
 

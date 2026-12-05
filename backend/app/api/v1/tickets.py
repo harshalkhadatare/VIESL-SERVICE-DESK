@@ -87,7 +87,7 @@ def _detail(db: Session, p: Principal, t: Ticket) -> TicketDetail:
         support_group=Ref(id=t.support_group.id, name=t.support_group.name) if t.support_group else None,
         assignee=UserRef.model_validate(t.assignee) if t.assignee else None,
         contact_method=t.contact_method,
-        root_cause=t.root_cause if (staff or p.can("ticket.view_all")) else None,  # internal field
+        root_cause=t.root_cause if _sees_internal(p, t) else None,  # internal: IT administrators only
         resolution_notes=t.resolution_notes, created_at=t.created_at, updated_at=t.updated_at,
         first_response_at=t.first_response_at, assigned_at=t.assigned_at, resolved_at=t.resolved_at,
         closed_at=t.closed_at, closure_reason=t.closure_reason, reopen_count=t.reopen_count, is_demo=t.is_demo,
@@ -96,8 +96,7 @@ def _detail(db: Session, p: Principal, t: Ticket) -> TicketDetail:
         relations=svc.get_relations(db, p, t),
         can_work=staff, can_assign=can_assign_ticket(p, t),
         can_set_priority=p.can("ticket.set_priority") and (can_assign_ticket(p, t) or p.can("ticket.manage_all")),
-        can_comment_internal=(p.can("ticket.comment_internal") and (staff or p.can("ticket.manage_all")))
-        or p.can("ticket.comment_any"),
+        can_comment_internal=p.can("ticket.comment_internal") and _sees_internal(p, t),   # IT administrators only
         can_rate=is_requester(p, t) and t.status_code in ("RESOLVED", "CLOSED") and rating is None,
         can_delete=can_delete_ticket(p, t),
         allowed_transitions=[CodeRef(code=s.code, name=s.name) for s in svc.allowed_transitions(db, p, t)],
@@ -228,6 +227,8 @@ def _csv_safe(v) -> str:
 def export_csv(f: ListFilters = Depends(list_filters), p: Principal = Depends(require("report.export")),
                db: Session = Depends(get_db)):
     stmt = _filtered(db, p, tz=p.user.timezone, **f).order_by(Ticket.created_at.desc()).limit(10000)
+    from app.services.access import sees_internal
+    internal = sees_internal(p)   # root cause is an internal field: IT administrators only
     z = ZoneInfo(p.user.timezone)
     buf = io.StringIO()
     w = csv.writer(buf)
@@ -245,7 +246,7 @@ def export_csv(f: ListFilters = Depends(list_filters), p: Principal = Depends(re
             t.support_group.name if t.support_group else "", t.assignee.full_name if t.assignee else "",
             t.created_at.astimezone(z).strftime("%Y-%m-%d %H:%M"),
             t.resolved_at.astimezone(z).strftime("%Y-%m-%d %H:%M") if t.resolved_at else "",
-            t.resolution_notes or "", t.root_cause or "",
+            t.resolution_notes or "", (t.root_cause or "") if internal else "",
             "Yes" if (t.sla and t.sla.resolution_breached) else "No"]])
     audit_p(db, p, "report.export", entity_type="ticket", detail={"rows": count, "filters": {
         k: v for k, v in f.items() if v}})
@@ -265,6 +266,9 @@ def export_xlsx(f: ListFilters = Depends(list_filters), sort: str = "created_des
                 p: Principal = Depends(require("report.export")), db: Session = Depends(get_db)):
     """Formatted Excel workbook of the tickets matching the current list filters (max 10 000 rows)."""
     from app.core.config import get_settings
+    from sqlalchemy import true
+
+    from app.services.access import sees_internal
     from app.services.excel_export import DESK_NAME, build_ticket_workbook
     order = SORTS.get(sort, SORTS["created_desc"])
     rows = db.scalars(_filtered(db, p, tz=p.user.timezone, **f).order_by(order, Ticket.id.desc()).limit(10000)).all()
@@ -279,11 +283,13 @@ def export_xlsx(f: ListFilters = Depends(list_filters), sort: str = "created_des
     ids = [t.id for t in rows]
     for i in range(0, len(ids), 900):    # one query per 900 tickets, not one per ticket
         for tid, name in db.execute(select(TicketAttachment.ticket_id, TicketAttachment.original_name)
-                                    .where(TicketAttachment.ticket_id.in_(ids[i:i + 900]))
+                                    .where(TicketAttachment.ticket_id.in_(ids[i:i + 900]),
+                                           TicketAttachment.is_internal.is_(False) if not sees_internal(p) else true())
                                     .order_by(TicketAttachment.created_at, TicketAttachment.id)):
             files.setdefault(tid, []).append(name)
     data = build_ticket_workbook(rows, tz=p.user.timezone, company=get_settings().company_name, title=title,
-                                 filters_text=", ".join(shown), files=files, base_url=get_settings().app_base_url)
+                                 filters_text=", ".join(shown), files=files, base_url=get_settings().app_base_url,
+                                 internal=sees_internal(p))
     audit_p(db, p, "report.export", entity_type="ticket", detail={"rows": len(rows), "format": "xlsx", "filters": {
         k: v for k, v in f.items() if v}})
     db.commit()
@@ -357,7 +363,8 @@ def remove_ticket(number: str, p: Principal = Depends(get_principal), db: Sessio
 
 
 def _sees_internal(p: Principal, t: Ticket) -> bool:
-    return can_work_ticket(p, t) or p.can("ticket.view_internal")
+    from app.services.access import sees_internal
+    return sees_internal(p)
 
 
 @router.get("/{number}/comments", response_model=list[CommentOut])

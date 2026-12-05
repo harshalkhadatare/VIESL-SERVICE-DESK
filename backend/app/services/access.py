@@ -44,6 +44,12 @@ def get_visible_ticket(db: Session, p: Principal, number: str, for_update: bool 
     return t
 
 
+def sees_internal(p: Principal) -> bool:
+    """Internal notes, internal files and the root cause are for IT administrators ONLY — not the Managing
+    Director, not managers, not the employee. They are also left out of every export for anyone else."""
+    return "it_admin" in p.roles
+
+
 def can_work_ticket(p: Principal, t: Ticket) -> bool:
     """Staff may act on tickets in their groups, assigned to them, or anywhere with ticket.manage_all."""
     if not p.can("ticket.work"):

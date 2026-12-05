@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.deps import Principal, get_db, get_principal
 from app.models import (Notification, Task, TaskAttachment, TaskEvent, Ticket, TicketAttachment, TicketComment,
                         TicketHistory)
-from app.services.access import can_work_ticket, ticket_visibility_clause
+from app.services.access import sees_internal, ticket_visibility_clause
 
 router = APIRouter(tags=["Live updates"])
 
@@ -24,7 +24,7 @@ def _ticket_stamp(db: Session, p: Principal, number: str) -> str | None:
     t = db.scalar(select(Ticket).where(Ticket.number == number, ticket_visibility_clause(p)))
     if t is None:
         return None
-    internal = can_work_ticket(p, t) or p.can("ticket.view_internal")
+    internal = sees_internal(p)
     c = select(func.max(TicketComment.id)).where(TicketComment.ticket_id == t.id)
     a = select(func.count(), func.max(TicketAttachment.id)).where(TicketAttachment.ticket_id == t.id)
     if not internal:   # an internal note must not even hint that something happened

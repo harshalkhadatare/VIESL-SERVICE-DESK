@@ -487,8 +487,9 @@ def add_comment(db: Session, p: Principal, number: str, data: CommentIn) -> Tick
     t = get_visible_ticket(db, p, number, for_update=True)
     staff = can_work_ticket(p, t)
     md = p.can("ticket.comment_any")          # Top management: may comment (reply or internal note) on any ticket
-    if data.is_internal and not (md or (p.can("ticket.comment_internal") and (staff or p.can("ticket.manage_all")))):
-        raise Forbidden("Internal notes are restricted to IT staff.")
+    from app.services.access import sees_internal
+    if data.is_internal and not (sees_internal(p) and p.can("ticket.comment_internal")):
+        raise Forbidden("Internal notes are for IT administrators only.")
     if not data.is_internal and not (staff or md or is_requester(p, t) or p.can("ticket.manage_all")):
         raise Forbidden("You cannot comment on this ticket.")
     if t.status_code in FINAL_STATUSES and not data.is_internal:
