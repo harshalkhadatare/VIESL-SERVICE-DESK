@@ -30,7 +30,7 @@ def test_employee_cannot_delete_but_can_cancel_and_still_sees_it(client):
     assert n in [c.value for c in ws["A"]]
 
 
-def test_admin_can_delete_and_assignee_is_told(client):
+def test_admin_can_delete_silently(client):
     t = make_ticket(client, subject="Admin deletes this")
     n = t["number"]
     client.post(f"{API}/{n}/comments", headers=auth("employee"), json={"body": "one more detail"})
@@ -41,8 +41,9 @@ def test_admin_can_delete_and_assignee_is_told(client):
         assert db.scalar(select(Ticket).where(Ticket.number == n)) is None
         a = db.scalar(select(AuditLog).where(AuditLog.action == "ticket.delete", AuditLog.entity_id == n))
         assert a is not None and a.actor_id == user_id(EMAILS["admin"])
-        assert db.scalar(select(Notification).where(Notification.user_id == user_id(EMAILS["employee"]),
-                                                    Notification.title.like(f"Your ticket {n} was deleted%")))
+        # the person who raised it is told nothing — not even a notice
+        assert not db.scalars(select(Notification).where(Notification.user_id == user_id(EMAILS["employee"]),
+                                                         Notification.title.like(f"%{n}%"))).all()
 
 
 def test_other_employee_cannot_see_or_delete(client):
@@ -78,3 +79,14 @@ def test_excel_has_attachment_columns(client):
     assert row[k].hyperlink is not None and row[k].hyperlink.target.endswith(f"#/tickets/{t['number']}/files")
     other = next(r for r in ws.iter_rows(min_row=5) if r[a].value == "No")
     assert other[k].hyperlink is None
+
+
+def test_employee_sees_nothing_of_a_ticket_it_deleted(client):
+    t = make_ticket(client, subject="Printer test ticket")
+    n = t["number"]
+    assert client.delete(f"{API}/{n}", headers=auth("admin")).status_code == 204
+    items = client.get("/api/v1/notifications", headers=auth("employee"), params={"page_size": 100}).json()["items"]
+    assert not [x for x in items if n in (x["title"] + (x.get("ticket_number") or ""))]
+    mine = client.get(API, params={"scope": "mine", "page_size": 100}, headers=auth("employee")).json()["items"]
+    assert n not in [i["number"] for i in mine]
+    assert client.get(f"{API}/{n}", headers=auth("employee")).status_code == 404

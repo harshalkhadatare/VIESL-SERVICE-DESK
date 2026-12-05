@@ -1974,3 +1974,8 @@ td.u-comp .co-tag { white-space: normal; background: none; border: 0; padding: 0
 /* Live updates: a reply that just arrived glows briefly */
 @keyframes live-glow { 0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, .55); } 100% { box-shadow: 0 0 0 14px rgba(37, 99, 235, 0); } }
 .live-new .bubble, .live-new .tk-bubble { animation: live-glow 1.6s ease-out 2; }
+
+/* Notifications: the count / pager under the list sits on the page background — give it a card so it reads */
+.nf-list + .pager { margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
+  color: var(--text-2, var(--text)); font-weight: 500; box-shadow: var(--shadow-sm, none); }
+.nf-item.nolink { cursor: default; }

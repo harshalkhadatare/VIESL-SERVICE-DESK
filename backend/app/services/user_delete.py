@@ -61,6 +61,11 @@ def delete_user(db: Session, p: Principal, uid: int) -> dict:
     summary = delete_preview(db, u)
     label = u.label
     v = u.id
+    # keep a record of every ticket that goes with them (who, when, full contents) in audit_trail
+    from app.services import audit_trail
+    for t in db.scalars(select(Ticket).where(Ticket.requester_id == v)).unique().all():
+        audit_trail.ticket_deleted(db, t, p.id, f"Deleted together with the user account of {label}")
+    db.flush()
     db.expunge(u)
 
     # 1. tickets they raised

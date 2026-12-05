@@ -13,6 +13,7 @@ const EV = {
   ticket_resolved: ["Resolved", "checkCircle", "ok"],
   ticket_reopened: ["Reopened", "refresh", "warn"],
   ticket_closed:   ["Closed", "check", "neutral"],
+  ticket_deleted:  ["Ticket deleted", "trash", "danger"],
   sla_warning:     ["Deadline near", "clock", "warn"],
   sla_breached:    ["Overdue", "alert", "danger"],
   // task management
@@ -52,10 +53,12 @@ export async function render(view, _p, query = {}) {
 
   function item(n) {
     const [label, ic, tone] = EV[n.event] || ["Update", "bell", "neutral"];
-    const body = (n.body || "").split("\n").map((l) => l.trim())
+    // older deletion notices only carried the subject: say what it is
+    const raw = n.event === "ticket_deleted" && n.body && !n.body.startsWith("Subject:") ? `Subject: ${n.body}` : n.body;
+    const body = (raw || "").split("\n").map((l) => l.trim())
       .filter((l) => l && !l.startsWith("Assigned to:")).join(" · ")
       .replace(n.ticket_subject ? new RegExp("^" + n.ticket_subject.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "( · )?") : /^$/, "");
-    return html`<a class="nf-item ${n.is_read ? "" : "unread"}" href="${n.link || "#/notifications"}" data-id="${n.id}" data-read="${n.is_read}">
+    return html`<a class="nf-item ${n.is_read ? "" : "unread"} ${n.link ? "" : "nolink"}" href="${n.link || "#/notifications"}" data-id="${n.id}" data-read="${n.is_read}">
       <span class="nf-ic tone-${tone}">${icon(ic)}</span>
       <span class="nf-main">
         <span class="nf-top"><span class="nf-tag tone-${tone}">${label}</span>

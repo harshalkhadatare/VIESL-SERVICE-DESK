@@ -42,6 +42,8 @@ def add_history(db: Session, t: Ticket, field: str, old, new, actor_id: int | No
     db.add(TicketHistory(ticket_id=t.id, field=field, old_value=None if old is None else str(old)[:500],
                          new_value=None if new is None else str(new)[:500], reason=reason,
                          actor_id=actor_id, is_internal=internal))
+    from app.services import audit_trail
+    audit_trail.ticket_change(db, t, field, old, new, actor_id, reason, internal)
 
 
 TICKET_PREFIX = {"it": "IT", "erp": "ERP", "both": "ITERP"}
@@ -493,6 +495,8 @@ def add_comment(db: Session, p: Principal, number: str, data: CommentIn) -> Tick
         raise BusinessRuleError("This ticket is closed. Raise a new ticket or ask IT to reopen it.")
     now = utcnow()
     c = TicketComment(ticket_id=t.id, author_id=p.id, body=data.body, is_internal=data.is_internal, created_at=now)
+    from app.services import audit_trail
+    audit_trail.ticket_comment(db, t, p.id, data.body, data.is_internal)
     db.add(c)
     if staff and not data.is_internal:
         sla_svc.record_first_response(t, now)

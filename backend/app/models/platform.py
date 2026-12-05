@@ -1,7 +1,7 @@
 """Cross-cutting platform tables: notifications, knowledge base, automation, audit, settings."""
-from datetime import datetime
+from datetime import date, datetime, time
 
-from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Index, Integer, Unicode, true
+from sqlalchemy import Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, Time, Unicode, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, LongText, TimestampMixin, UTCDateTime, utcnow
@@ -145,3 +145,29 @@ class ApplicationSetting(Base):
     description: Mapped[str | None] = mapped_column(Unicode(255))
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow, nullable=False)
     updated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+class AuditTrail(Base):
+    """A plain, human-readable record of everything done to tickets and tasks — for administrators to read
+    in SQL (pgAdmin). Rows keep names and numbers as text, with no links to other tables, so they stay
+    even after a ticket, task or user is deleted. A deleted ticket's full details are kept in `snapshot`."""
+    __tablename__ = "audit_trail"
+    __table_args__ = (
+        Index("ix_audit_trail_record", "record_number"),
+        Index("ix_audit_trail_when", "occurred_at"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    occurred_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    action_date: Mapped[date] = mapped_column(Date, nullable=False)          # India time
+    action_time: Mapped[time] = mapped_column(Time, nullable=False)          # India time
+    record_type: Mapped[str] = mapped_column(Unicode(10), nullable=False)    # Ticket / Task
+    record_number: Mapped[str] = mapped_column(Unicode(30), nullable=False)
+    record_title: Mapped[str | None] = mapped_column(Unicode(300))
+    action: Mapped[str] = mapped_column(Unicode(60), nullable=False)         # Created, Deleted, Closed, …
+    details: Mapped[str | None] = mapped_column(LongText)
+    done_by_name: Mapped[str] = mapped_column(Unicode(200), nullable=False)  # "System" for automatic actions
+    done_by_employee_id: Mapped[str | None] = mapped_column(Unicode(30))
+    created_by_name: Mapped[str | None] = mapped_column(Unicode(200))       # who raised the ticket / gave the task
+    created_by_employee_id: Mapped[str | None] = mapped_column(Unicode(30))
+    created_by_company: Mapped[str | None] = mapped_column(Unicode(60))
+    snapshot: Mapped[str | None] = mapped_column(LongText)             # deleted ticket: everything it held

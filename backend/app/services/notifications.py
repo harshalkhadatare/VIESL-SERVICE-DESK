@@ -33,7 +33,7 @@ EVENTS = {
     "ticket_created": "Ticket created", "ticket_assigned": "Ticket assigned", "status_changed": "Status changed",
     "comment_added": "New comment", "info_requested": "Information requested", "sla_warning": "SLA warning",
     "sla_breached": "SLA breached", "ticket_resolved": "Ticket resolved", "ticket_reopened": "Ticket reopened",
-    "ticket_closed": "Ticket closed",
+    "ticket_closed": "Ticket closed", "ticket_deleted": "Ticket deleted",
     # task management
     "task_assigned": "Task assigned to you", "task_update": "Task update", "task_submitted": "Task submitted",
     "task_completed": "Task completed", "task_returned": "Task sent back", "task_extension": "Deadline extension",

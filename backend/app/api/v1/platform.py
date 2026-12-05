@@ -55,6 +55,7 @@ def _notif_out(n: Notification, t: Ticket | None, task=None) -> NotificationOut:
 NOTIF_KINDS = {
     "messages": ("comment_added", "info_requested", "task_update"),
     "updates": ("ticket_created", "ticket_assigned", "status_changed", "ticket_resolved", "ticket_reopened", "ticket_closed",
+                "ticket_deleted",
                 "task_assigned", "task_submitted", "task_completed", "task_returned", "task_extension"),
     "alerts": ("sla_warning", "sla_breached", "task_due_soon", "task_overdue"),
 }

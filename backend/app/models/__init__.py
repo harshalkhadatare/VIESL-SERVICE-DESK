@@ -15,6 +15,6 @@ from app.models.ticket import (  # noqa: F401
 from app.models.task import (Task, TaskAssignee, TaskAttachment, TaskAttachmentBlob, TaskEvent,  # noqa: F401
                              TaskRead)
 from app.models.platform import (  # noqa: F401
-    Announcement, ApplicationSetting, AuditLog, AutomationExecutionLog, AutomationRule, KnowledgeArticle,
+    Announcement, ApplicationSetting, AuditLog, AuditTrail, AutomationExecutionLog, AutomationRule, KnowledgeArticle,
     KnowledgeArticleVersion, Notification, NotificationPreference,
 )

@@ -35,18 +35,20 @@ def delete_ticket(db: Session, p: Principal, t: Ticket) -> None:
     tid, number, subject = t.id, t.number, t.subject
     assignee_id, requester_id = t.assignee_id, t.requester_id
     by_owner = requester_id == p.id
+    from app.services import audit_trail
+    audit_trail.ticket_deleted(db, t, p.id)   # who, when, and everything the ticket held — for administrators
 
     db.expunge(t)
     stored = purge_tickets(db, [tid])
 
     audit_p(db, p, "ticket.delete", entity_type="ticket", entity_id=number,
             detail={"subject": subject[:200], "by_requester": by_owner})
-    # let the assigned engineer (or the requester, if IT deleted it) know
     who = p.user.label
-    if assignee_id and assignee_id != p.id:
-        notify(db, assignee_id, "status_changed", f"{number} was deleted by {who}", subject, email=False)
-    if not by_owner:
-        notify(db, requester_id, "status_changed", f"Your ticket {number} was deleted by IT", subject, email=False)
+    # The person who raised it is NOT told — the ticket simply disappears for them (it is kept in audit_trail).
+    # Only the IT person it was assigned to hears about it.
+    if assignee_id and assignee_id not in (p.id, requester_id):
+        notify(db, assignee_id, "ticket_deleted", f"{number} was deleted by {who}",
+               f"Subject: {subject}\nThe ticket, its messages and its files were removed permanently.", email=False)
     db.commit()
 
     remove_files(stored)

@@ -155,6 +155,8 @@ def _event(db: Session, t: Task, kind: str, actor_id: int | None, body: str | No
                    created_at=utcnow())
     db.add(ev)
     t.last_activity_at = ev.created_at
+    from app.services import audit_trail
+    audit_trail.task_event(db, t, kind, actor_id, body, progress, old, new)
     db.flush()
     if actor_id:   # your own action counts as read
         mark_read(db, actor_id, t.id, ev.id)
