@@ -18,6 +18,7 @@ import { setupThemeMenu } from "./theme.js";
 
 import { brand, loadBrand } from "./brand.js";
 import { startLive, stopLive, onUnread } from "./live.js";
+import * as pwa from "./pwa.js";
 
 const ROUTES = [
   [/^\/?$/, dashboardPage.render, "dashboard"],
@@ -146,6 +147,7 @@ function renderShell() {
         </div>
       </header>
       <div id="ann-bar" class="ann-bar" aria-live="polite"></div>
+      <div id="app-tip"></div>
       <main class="content" id="view" tabindex="-1"></main>
       <nav class="bottom-nav only-tasks-flex" aria-label="Quick navigation (tasks)">
         <a href="#/tasks" data-nav="tasks-home">${icon("home")}<span>Home</span></a>
@@ -192,6 +194,7 @@ function renderShell() {
   annTimer = setInterval(() => { if (!document.hidden && $("#ann-bar")) annPage.loadBanner(); }, 300000);
   setupSearch();
   pollUnread();
+  appTip();
 }
 
 // Drop-down menus stay pinned under their button while the page scrolls (the top bar is sticky).
@@ -219,6 +222,8 @@ function setupUserMenu() {
     const me = state.me;
     mount(menu, html`<div class="meta"><b style="color:var(--text)">${me.full_name}</b><br>${realEmail(me.email) || `Employee ID ${me.employee_code}`}<br>
         ${me.department || ""}${me.location ? html` · ${me.location}` : ""}</div><hr>
+      ${pwa.isStandalone() ? "" : html`<button role="menuitem" data-act="app">${icon("phone")} Get the phone app</button>`}
+      <button role="menuitem" data-act="notif">${icon("bell")} Phone notifications</button>
       <button role="menuitem" data-act="pw">${icon("key")} Change password</button>
       <button role="menuitem" data-act="out">${icon("logout")} Sign out</button>`);
     document.body.appendChild(menu);
@@ -228,9 +233,113 @@ function setupUserMenu() {
       close();
       if (act === "out") await signOut();
       if (act === "pw") changePassword();
+      if (act === "app") appModal();
+      if (act === "notif") notifModal();
     });
   });
   document.addEventListener("click", (e) => { if (menu && !menu.contains(e.target)) close(); });
+}
+
+// ------------------------------------------------------------------ phone app + notifications
+const SHARE_ICON = html`<svg class="ios-share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 11v9h14v-9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+function appSteps() {
+  if (pwa.isIOS()) {
+    return html`<ol class="pwa-steps">
+      <li>Open this page in <b>Safari</b> (the blue compass app).</li>
+      <li>Tap the <b>Share</b> button ${SHARE_ICON} at the bottom of the screen.</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>, then tap <b>Add</b>.</li>
+      <li>Open <b>Service Desk</b> from your home screen and sign in.</li>
+      <li>Tap your initials (top right) → <b>Phone notifications</b> → <b>Turn on</b>.</li></ol>`;
+  }
+  if (pwa.isAndroid()) {
+    return html`<ol class="pwa-steps">
+      <li>Open this page in <b>Chrome</b>.</li>
+      <li>Tap the <b>⋮</b> menu (top right) and choose <b>Install app</b> or <b>Add to Home screen</b>.</li>
+      <li>Tap <b>Install</b>. The <b>Service Desk</b> icon appears on your home screen.</li>
+      <li>Open it, then tap your initials → <b>Phone notifications</b> → <b>Turn on</b>.</li></ol>`;
+  }
+  return html`<ol class="pwa-steps">
+    <li>In <b>Chrome</b> or <b>Edge</b>, click the install icon at the right end of the address bar
+      (or menu <b>⋮</b> → <b>Install Service Desk</b>).</li>
+    <li>It opens in its own window and appears in the Start menu.</li>
+    <li>Click your name → <b>Phone notifications</b> → <b>Turn on</b> to get pop-ups on this computer.</li></ol>`;
+}
+
+function appModal() {
+  openModal({
+    title: "Get the Service Desk app", subtitle: "Free — no app store needed. Same portal, with its own icon and notifications.",
+    body: html`<div class="pwa-hero"><img src="/static/assets/icon-192.png" alt=""><div><b>Service Desk</b><span>Vision Infra · IT</span></div></div>
+      ${pwa.canInstallNow() ? html`<button class="btn primary pwa-install" id="pwa-install">${icon("download")} Install the app</button>
+        <div class="muted small" style="text-align:center;margin:6px 0 14px">or follow these steps:</div>` : ""}
+      ${appSteps()}`,
+    actions: html`<button class="btn" data-close>Close</button>`,
+    onMount: (el, close) => {
+      $("#pwa-install", el)?.addEventListener("click", async () => {
+        const r = await pwa.promptInstall();
+        if (r === "accepted") { close(); toast("Installed. Open Service Desk from your home screen."); }
+      });
+    },
+  });
+}
+
+async function notifModal() {
+  const m = openModal({
+    title: "Phone notifications",
+    subtitle: "Get a pop-up on this device when someone replies, your ticket changes or a task needs you — even when the app is closed.",
+    body: html`<div id="pn-body"><div class="muted">Checking…</div></div>`,
+    actions: html`<button class="btn" data-close>Close</button>`,
+  });
+  const box = $("#pn-body", m.el);
+  async function draw() {
+    const st = await pwa.pushState();
+    const text = {
+      on: ["ok", "checkCircle", "On for this device", "You'll get notifications here. You can turn them off any time."],
+      off: ["neutral", "bell", "Off for this device", "Turn them on to get updates on this device."],
+      blocked: ["danger", "alert", "Blocked", "Notifications for this site are blocked in your settings. Allow them for helpdesk.visioninfraindia.com in your phone or browser settings, then come back here."],
+      "install-first": ["warn", "phone", "Add the app first", "On iPhone, notifications only work in the app on your home screen."],
+      unsupported: ["neutral", "info", "Not available here", "This browser can't show notifications. On a phone, use Chrome (Android) or the installed app (iPhone)."],
+    }[st];
+    mount(box, html`<div class="pn-state tone-${text[0]}">${icon(text[1])}<div><b>${text[2]}</b><span>${text[3]}</span></div></div>
+      ${st === "install-first" ? appSteps() : ""}
+      <div class="row" style="gap:8px;margin-top:14px;flex-wrap:wrap">
+        ${st === "off" ? html`<button class="btn primary" id="pn-on">${icon("bell")} Turn on</button>` : ""}
+        ${st === "on" ? html`<button class="btn" id="pn-test">${icon("send")} Send a test</button><button class="btn" id="pn-off">Turn off</button>` : ""}
+      </div>`);
+    $("#pn-on", box)?.addEventListener("click", async (e) => {
+      busy(e.currentTarget);
+      try { await pwa.enablePush(); toast("Notifications are on for this device."); } catch (ex) { toast(ex.message || "Could not turn on notifications.", "err"); }
+      draw();
+    });
+    $("#pn-off", box)?.addEventListener("click", async () => { await pwa.disablePush(); toast("Notifications are off for this device."); draw(); });
+    $("#pn-test", box)?.addEventListener("click", async (e) => {
+      busy(e.currentTarget);
+      try {
+        const r = await api.post("/push/test");
+        toast(r.delivered ? "Test sent — it should pop up in a few seconds." : "Couldn't reach this device. Turn notifications off and on again.", r.delivered ? "ok" : "err");
+      } catch (ex) { errorToast(ex); } finally { busy(e.currentTarget, false); }
+    });
+  }
+  draw();
+}
+
+/** Phones only: a small tip to install the app, or (in the app) to turn notifications on. */
+async function appTip() {
+  const box = $("#app-tip");
+  if (!box || !pwa.isPhone() || pwa.tipHidden()) return;
+  let msg, btn, act;
+  if (!pwa.isStandalone()) {
+    msg = "Get the Service Desk app on your phone — one tap from your home screen, with notifications.";
+    btn = "How"; act = appModal;
+  } else if (await pwa.pushState() === "off") {
+    msg = "Turn on notifications to hear about replies and updates, even when the app is closed.";
+    btn = "Turn on"; act = notifModal;
+  } else return;
+  mount(box, html`<div class="app-tip"><img src="/static/assets/icon-192.png" alt=""><span>${msg}</span>
+    <button class="btn sm primary" id="tip-go">${btn}</button><button class="icon-btn" id="tip-x" aria-label="Not now">${icon("x")}</button></div>`);
+  $("#tip-go", box).addEventListener("click", () => act());
+  $("#tip-x", box).addEventListener("click", () => { pwa.hideTip(14); box.textContent = ""; });
+  pwa.onPwaChange(async () => { if (await pwa.pushState() === "on" || pwa.isStandalone()) box.textContent = ""; });
 }
 
 function changePassword() {
@@ -352,7 +461,8 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) chec
 window.addEventListener("focus", checkIdle);
 
 async function signOut() {
-  try { await api.logout(); } catch { /* ignore */ }
+  // stop phone notifications for this person on this device (a shared phone must not show their updates)
+  try { await api.logout(await pwa.endpointForSignOut()); } catch { /* ignore */ }
   clearInterval(pollTimer);
   clearInterval(idleTimer);
   stopLive();
@@ -418,6 +528,7 @@ async function boot() {
     await Promise.all([loadMe(), catalog().catch(() => null)]);
     await refreshTaskAccess();
     startIdleWatch();
+    pwa.resumePush();   // this device already allowed notifications: link it to whoever signed in
     setTimezone(state.me.timezone);
     $("#app").innerHTML = "";
     if (parseHash().path === "/login") navigate("/"); // hashchange triggers route()
@@ -438,9 +549,10 @@ setSessionLostHandler(() => {
 window.addEventListener("hashchange", route);
 (async function start() {
   await loadBrand();
+  pwa.registerServiceWorker(() => refreshUnread());   // phone app + notifications
   if (idleExpired()) {   // came back after the limit: end the old session before anything loads
     try { sessionStorage.setItem("sd-signed-out", idleMessage()); } catch { /* storage blocked */ }
-    try { await api.logout(); } catch { /* ignore */ }
+    try { await api.logout(await pwa.endpointForSignOut()); } catch { /* ignore */ }
     try { localStorage.removeItem(ACT_KEY); } catch { /* storage blocked */ }
   }
   const ok = await refreshSession().catch(() => false);

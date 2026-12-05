@@ -1979,3 +1979,27 @@ td.u-comp .co-tag { white-space: normal; background: none; border: 0; padding: 0
 .nf-list + .pager { margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface);
   color: var(--text-2, var(--text)); font-weight: 500; box-shadow: var(--shadow-sm, none); }
 .nf-item.nolink { cursor: default; }
+
+/* Installed as a phone app: room for the iPhone notch / status bar at the top */
+@media (display-mode: standalone) {
+  .topbar { padding-top: env(safe-area-inset-top); height: calc(var(--topbar-h, 60px) + env(safe-area-inset-top)); }
+  .sidebar { padding-top: env(safe-area-inset-top); }
+}
+
+/* Phone app: install steps, notification status, tip strip */
+.pwa-hero { display: flex; align-items: center; gap: 14px; padding: 4px 0 16px; }
+.pwa-hero img { width: 60px; height: 60px; border-radius: 16px; box-shadow: 0 6px 18px rgba(0, 0, 0, .18); border: 1px solid var(--border); }
+.pwa-hero b { display: block; font-size: 17px; } .pwa-hero span { color: var(--muted); font-size: 13px; }
+.pwa-install { width: 100%; justify-content: center; padding: 12px; font-size: 15px; }
+.pwa-steps { margin: 0; padding-left: 22px; display: grid; gap: 10px; line-height: 1.5; }
+.pwa-steps li::marker { font-weight: 700; color: var(--primary); }
+.ios-share { width: 18px; height: 18px; vertical-align: -3px; color: #0A84FF; }
+.pn-state { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 12px; border: 1px solid var(--border); }
+.pn-state svg { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+.pn-state b { display: block; margin-bottom: 2px; } .pn-state span { color: var(--text-2, var(--muted)); font-size: 13.5px; line-height: 1.45; }
+.pn-state + .pwa-steps { margin-top: 14px; }
+.app-tip { display: flex; align-items: center; gap: 10px; margin: 10px 12px 0; padding: 10px 10px 10px 12px; border-radius: 14px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-sm, 0 2px 8px rgba(0, 0, 0, .08)); font-size: 13.5px; line-height: 1.4; }
+.app-tip img { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border); flex: none; }
+.app-tip span { flex: 1; }
+.app-tip .btn { flex: none; }

@@ -163,11 +163,19 @@ def refresh(request: Request, response: Response, db: Session = Depends(get_db))
 
 
 @router.post("/logout", status_code=204)
-def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+async def logout(request: Request, response: Response, db: Session = Depends(get_db)):
     _require_csrf_header(request)
     raw = request.cookies.get(REFRESH_COOKIE)
+    try:   # {"push_endpoint": "..."}: stop phone notifications on this device too
+        endpoint = str((await request.json() or {}).get("push_endpoint") or "")[:2000]
+    except Exception:  # noqa: BLE001 — no body
+        endpoint = ""
     if raw:
         row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_token(raw)))
+        if row and endpoint:
+            from app.services.push import unsubscribe
+            unsubscribe(db, row.user_id, endpoint)
+            db.commit()
         if row and row.revoked_at is None:
             db.execute(update(RefreshToken).where(RefreshToken.family_id == row.family_id,
                                                   RefreshToken.revoked_at.is_(None)).values(revoked_at=utcnow()))

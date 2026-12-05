@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from app.api.v1 import auth, dashboard, live, meta, platform, tasks, tickets
+from app.api.v1 import auth, dashboard, live, meta, platform, push, tasks, tickets
 from app.core.config import get_settings
 from app.core.database import engine
 from app.core.errors import register_error_handlers
@@ -102,13 +102,13 @@ async def _send_queued_emails() -> None:
     (RUN_JOBS_ON_REQUEST=true) also run the SLA / auto-close / retry jobs if they are due."""
     from app.services.notifications import deliver_pending_emails, email_configured
     run_jobs = settings.run_jobs_on_request
-    if not email_configured() and not run_jobs:
-        return
     from app.core.database import SessionLocal
 
     def _run():
         with SessionLocal() as db:
             try:
+                from app.services.push import deliver_pending
+                deliver_pending(db)          # phone / desktop notifications first: they are the quickest
                 if email_configured():
                     deliver_pending_emails(db, batch=20, first_attempt_only=True)
                 if run_jobs:
@@ -158,7 +158,7 @@ async def request_context(request: Request, call_next):
 
 
 api = APIRouter(prefix="/api/v1")
-for r in (auth.router, tickets.router, meta.router, dashboard.router, platform.router, tasks.router, live.router):
+for r in (auth.router, tickets.router, meta.router, dashboard.router, platform.router, tasks.router, live.router, push.router):
     api.include_router(r)
 
 
@@ -229,6 +229,17 @@ if settings.serve_frontend and frontend.exists():
     @app.get("/index.html", include_in_schema=False)
     def index_html():
         return FileResponse(frontend / "index.html", headers={"Cache-Control": INDEX_CACHE})
+
+    # Phone app: the service worker must be served from the site root so it covers the whole app
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker():
+        return FileResponse(frontend / "sw.js", media_type="application/javascript",
+                            headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+    @app.get("/manifest.webmanifest", include_in_schema=False)
+    def manifest():
+        return FileResponse(frontend / "manifest.webmanifest", media_type="application/manifest+json",
+                            headers={"Cache-Control": "no-cache"})
 elif settings.serve_frontend:
     log.warning("Frontend folder not found at %s — only the API is served", frontend)
 

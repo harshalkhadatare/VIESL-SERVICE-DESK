@@ -87,6 +87,9 @@ def notify(db: Session, user_id: int | None, event: str, title: str, body: str |
         link=f"#/tickets/{ticket.number}" if ticket else (f"#/tasks/{task.number}" if task else None),
         dedupe_key=key[:120], email_status=status,
     )
+    from app.services.push import has_device   # also pop up on their phone / computer, if they turned it on
+    if (pref is None or pref.in_app) and has_device(db, user_id):
+        n.push_status = "pending"
     try:
         with db.begin_nested():
             db.add(n)

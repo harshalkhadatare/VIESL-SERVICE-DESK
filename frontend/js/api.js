@@ -91,8 +91,9 @@ export const api = {
     accessToken = data.access_token;
     return data;
   },
-  async logout() {
-    try { await request("POST", "/auth/logout", {}, false); } finally { accessToken = null; }
+  async logout(pushEndpoint = null) {
+    try { await request("POST", "/auth/logout", pushEndpoint ? { body: { push_endpoint: pushEndpoint } } : {}, false); }
+    finally { accessToken = null; }
   },
   /** Attach one file. Files over 3 MB go up in 3 MB pieces (the host refuses requests over 4.5 MB). */
   async uploadFile(path, file, fields = {}) {

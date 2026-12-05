@@ -28,6 +28,8 @@ class Notification(Base):
     email_status: Mapped[str] = mapped_column(Unicode(10), default="none", nullable=False)
     email_attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     email_last_error: Mapped[str | None] = mapped_column(Unicode(500))
+    # phone / desktop notification: "pending" until sent to the person's devices; NULL = no device to send to
+    push_status: Mapped[str | None] = mapped_column(Unicode(10), index=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
 
 
@@ -171,3 +173,19 @@ class AuditTrail(Base):
     created_by_employee_id: Mapped[str | None] = mapped_column(Unicode(30))
     created_by_company: Mapped[str | None] = mapped_column(Unicode(60))
     snapshot: Mapped[str | None] = mapped_column(LongText)             # deleted ticket: everything it held
+
+
+class PushSubscription(Base):
+    """A phone or computer where someone turned on notifications (Web Push). One row per device/browser.
+    Removed when they turn notifications off, sign out on that device, or the browser reports it gone."""
+    __tablename__ = "push_subscriptions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    endpoint_hash: Mapped[str] = mapped_column(Unicode(64), nullable=False, unique=True)
+    endpoint: Mapped[str] = mapped_column(LongText, nullable=False)
+    p256dh: Mapped[str] = mapped_column(Unicode(200), nullable=False)
+    auth: Mapped[str] = mapped_column(Unicode(100), nullable=False)
+    device: Mapped[str | None] = mapped_column(Unicode(160))
+    failures: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)

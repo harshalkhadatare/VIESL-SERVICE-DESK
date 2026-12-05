@@ -95,6 +95,7 @@ Employees sign in with their **Employee ID** and password. Email addresses can't
 - **Privacy:** a task is visible only to its assigner and assignees, plus the Managing Director.
 
 ### General
+- **Phone app (installable PWA) with notifications:** *Add to Home Screen* gives the portal its own icon and full-screen window (Android, iPhone, Windows). People turn on **Phone notifications** from their profile menu and get pop-ups for replies, status changes and tasks even when the app is closed (Web Push; keys are generated automatically, nothing to configure). Signing out stops notifications on that device.
 - **Audit trail (`audit_trail` table, for administrators in SQL):** one readable row per action on every ticket and task — date and time (India), ticket/task number and title, action (Created, Reply added, Status changed, Assigned, Attachment added, Resolved, Closed, Deleted…), details, who did it and who created it (name, Employee ID, company). A deleted ticket keeps its full contents in `snapshot`. When IT deletes a ticket, the person who raised it is not notified and sees nothing of it.
 - **Live updates, no refresh needed:** an open ticket or task checks for changes every 10 seconds (lists, dashboards and the bell every 30 seconds) and updates in place: new replies glow and a note says who wrote. Text being typed, the cursor and the scroll position are kept. Hidden tabs don't check; returning to the tab checks at once. One tiny `/api/v1/live` request per check.
 - **Three group companies:** every user belongs to Vision Infra Equipment Solutions Limited, Bright Vision Infra or GlobalInfra Equipment. Tickets can be filtered by the requester's company, and the company appears in the user template, user export, ticket Excel/CSV (with a *By company* summary) and task Excel.
@@ -175,7 +176,7 @@ vision-servicedesk/
 │   │   ├── services/         # Business logic: tickets, tasks, SLA, routing, access, notifications, exports
 │   │   ├── seed.py           # Roles, permissions, categories, demo data
 │   │   └── main.py
-│   ├── alembic/versions/     # Migrations 0001 … 0023
+│   ├── alembic/versions/     # Migrations 0001 … 0024
 │   ├── tests/                # pytest suite
 │   └── requirements*.txt
 ├── frontend/

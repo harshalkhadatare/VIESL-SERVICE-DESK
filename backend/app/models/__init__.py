@@ -16,5 +16,5 @@ from app.models.task import (Task, TaskAssignee, TaskAttachment, TaskAttachmentB
                              TaskRead)
 from app.models.platform import (  # noqa: F401
     Announcement, ApplicationSetting, AuditLog, AuditTrail, AutomationExecutionLog, AutomationRule, KnowledgeArticle,
-    KnowledgeArticleVersion, Notification, NotificationPreference,
+    KnowledgeArticleVersion, Notification, NotificationPreference, PushSubscription,
 )

@@ -146,6 +146,8 @@ def run_all_jobs() -> None:
             s2 = run_auto_close(db)
             from app.services.tasks import run_task_reminders
             s3 = run_task_reminders(db)
+            from app.services.push import deliver_pending
+            deliver_pending(db)
             sent = deliver_pending_emails(db)
             if any(s1.values()) or any(s2.values()) or any(s3.values()) or sent:
                 log.info("jobs sla=%s autoclose=%s tasks=%s emails=%s", s1, s2, s3, sent)
@@ -173,8 +175,10 @@ def run_jobs_once(db: Session) -> dict:
     s2 = run_auto_close(db)
     from app.services.tasks import run_task_reminders
     s3 = run_task_reminders(db)
+    from app.services.push import deliver_pending
+    pushed = deliver_pending(db)
     sent = deliver_pending_emails(db)
-    return {"sla": s1, "auto_close": s2, "tasks": s3, "emails_sent": sent}
+    return {"sla": s1, "auto_close": s2, "tasks": s3, "emails_sent": sent, "pushed": pushed}
 
 
 def maybe_run_jobs(db: Session, force: bool = False) -> dict | None:
