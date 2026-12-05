@@ -502,13 +502,17 @@ def add_comment(db: Session, p: Principal, number: str, data: CommentIn) -> Tick
         sla_svc.record_first_response(t, now)
         notify(db, t.requester_id, "comment_added", f"New reply on {t.number} from {p.user.full_name}",
                data.body[:300], t)
+        if t.assignee_id and t.assignee_id not in (p.id, t.requester_id):   # another admin answered on your ticket
+            notify(db, t.assignee_id, "comment_added", f"{p.user.full_name} replied on {t.number}",
+                   data.body[:300], t)
     elif is_requester(p, t) and not staff:
         if t.status_code == "PENDING_EMPLOYEE":  # requester answered — resume work and SLA
             old = t.status_code
             t.status_code = "IN_PROGRESS"
             sla_svc.on_status_change(db, t, old, "IN_PROGRESS", now)
             add_history(db, t, "status", old, "IN_PROGRESS", None, "Requester responded")
-        for uid in ([t.assignee_id] if t.assignee_id else desk_staff_ids(db, t.desk)):
+        # every admin of the ticket's desk hears about it (bell, email, phone) — the assigned one first
+        for uid in dict.fromkeys(u for u in [t.assignee_id, *desk_staff_ids(db, t.desk)] if u and u != p.id):
             notify(db, uid, "comment_added", f"{p.user.full_name} replied on {t.number}", data.body[:300], t)
     elif md and not staff:
         # Top management comment: IT always hears about it; the requester only when it's a reply (not a note).

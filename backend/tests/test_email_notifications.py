@@ -201,3 +201,45 @@ def test_email_message_has_inline_animation():
     raw = msg.as_string()
     assert "multipart/alternative" in raw and "multipart/related" in raw and "Content-ID: <sd-received>" in raw
     assert msg["Auto-Submitted"] == "auto-generated"
+
+
+def test_chat_messages_reach_all_desk_admins_and_the_employee(client, mail, monkeypatch):
+    """Employee writes → the assigned admin AND every admin of that desk get bell + email + phone.
+    Admin replies → the employee gets bell + email + phone (and the assigned admin, if someone else replied)."""
+    from app.services import push
+    phones = []
+    monkeypatch.setattr(push, "_sender", lambda sub, data: (phones.append((sub.user_id, data["title"])), 201)[1])
+    emp = _real_user("chat.employee@visioninfra.co.in", "Chat Employee", "employee")
+    a1 = _real_user("chat.admin1@visioninfra.co.in", "Chat AdminOne", "it_admin")
+    a2 = _real_user("chat.admin2@visioninfra.co.in", "Chat AdminTwo", "it_admin")
+    erp = _real_user("chat.erp@visioninfra.co.in", "Chat Erp", "it_admin")
+    _set_desk(a1, "it"); _set_desk(a2, "it"); _set_desk(erp, "erp")
+    keys = {"p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+            "auth": "tBHItJI5svbpez7KI4CCXg"}
+    for uid in (emp, a1, a2):
+        client.post("/api/v1/push/subscribe", headers=_hdr(uid), json={"endpoint": f"https://push.example/{uid}", "keys": keys})
+    n = client.post("/api/v1/tickets", headers=_hdr(emp), json={"subject": "Chat mails", "description": "chat test text",
+                                                                 "category_id": category_id("HARDWARE"), "desk": "it"}).json()["number"]
+    with SessionLocal() as db:   # assigned to admin one
+        t = db.scalar(select(Ticket).where(Ticket.number == n))
+        t.assignee_id = a1
+        db.commit()
+
+    # the employee writes in the chat
+    mail.sent.clear(); phones.clear()
+    client.post(f"/api/v1/tickets/{n}/comments", headers=_hdr(emp), json={"body": "Screen still flickering"})
+    to = {m["to"] for m in mail.sent}
+    assert {"chat.admin1@visioninfra.co.in", "chat.admin2@visioninfra.co.in"} <= to    # assigned + other IT admin
+    assert "chat.erp@visioninfra.co.in" not in to                                      # not the ERP-IT team
+    assert "chat.employee@visioninfra.co.in" not in to                                 # not the writer
+    assert {a1, a2} <= {u for u, _ in phones} and emp not in {u for u, _ in phones}
+    assert any("Screen still flickering" in m["text"] for m in mail.sent)
+
+    # admin two answers (not the assigned one)
+    mail.sent.clear(); phones.clear()
+    client.post(f"/api/v1/tickets/{n}/comments", headers=_hdr(a2), json={"body": "Please restart the laptop"})
+    to = {m["to"] for m in mail.sent}
+    assert "chat.employee@visioninfra.co.in" in to and "chat.admin1@visioninfra.co.in" in to
+    assert "chat.admin2@visioninfra.co.in" not in to
+    assert {emp, a1} <= {u for u, _ in phones}
+    assert any(t.startswith("New reply on") for u, t in phones if u == emp)
