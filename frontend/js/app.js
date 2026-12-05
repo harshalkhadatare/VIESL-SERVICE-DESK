@@ -17,6 +17,7 @@ import * as tasksPage from "./pages/tasks.js";
 import { setupThemeMenu } from "./theme.js";
 
 import { brand, loadBrand } from "./brand.js";
+import { startLive, stopLive, onUnread } from "./live.js";
 
 const ROUTES = [
   [/^\/?$/, dashboardPage.render, "dashboard"],
@@ -293,20 +294,26 @@ export function notifArea() {
   return switchable() ? "desk" : undefined;   // employees without the switch see everything in one list
 }
 
-export async function refreshUnread() {
-  try {
-    const { count } = await api.get("/notifications/unread-count", { area: notifArea() });
-    for (const id of ["bell-count", "nav-unread", "bn-unread", "nav-unread-t", "bn-unread-t"]) {
-      const el = document.getElementById(id);
-      if (!el) continue;
-      el.hidden = !count; el.textContent = count > 99 ? "99+" : count;
-    }
-  } catch { /* ignore polling errors */ }
+function showUnread(count) {
+  for (const id of ["bell-count", "nav-unread", "bn-unread", "nav-unread-t", "bn-unread-t"]) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.hidden = !count; el.textContent = count > 99 ? "99+" : count;
+  }
 }
+export async function refreshUnread() {
+  try { showUnread((await api.get("/notifications/unread-count", { area: notifArea() })).count); }
+  catch { /* ignore */ }
+}
+// The bell is fed by the live-update check (every 10–30 s, see live.js) — no separate polling.
+onUnread((u) => {
+  const area = notifArea();
+  showUnread(area === "tasks" ? u.tasks : area === "desk" ? u.desk : u.desk + u.tasks);
+});
 function pollUnread() {
   clearInterval(pollTimer);
   refreshUnread();
-  pollTimer = setInterval(() => { if (!document.hidden) refreshUnread(); }, 60000);
+  startLive();
 }
 
 // ------------------------------------------------------------------ sign out after inactivity
@@ -348,6 +355,7 @@ async function signOut() {
   try { await api.logout(); } catch { /* ignore */ }
   clearInterval(pollTimer);
   clearInterval(idleTimer);
+  stopLive();
   resetState();
   landed = false;
   navigate("/login");
@@ -420,6 +428,7 @@ async function boot() {
 setSessionLostHandler(() => {
   if (!state.me) return;
   clearInterval(idleTimer);
+  stopLive();
   resetState();
   landed = false;
   toast("Your session has ended. Please sign in again.", "info");

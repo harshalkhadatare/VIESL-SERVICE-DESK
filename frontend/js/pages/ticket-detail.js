@@ -6,6 +6,7 @@ import { state, catalog, supportGroups, can } from "../state.js";
 import { $, $$, html, mount, icon, fmtDate, fmtRelative, fmtAgo, statusBadge, prioBadge, initials, toast, errorToast,
   openModal, busy, emptyState, fileSize, showFieldErrors, realEmail, confirmDialog, deskBadge, nameId, nameIdText, empId } from "../ui.js";
 import { refreshUnread } from "../app.js";
+import { watch, keepState } from "../live.js";
 
 const FIELD_LABEL = { status: "Status", assignee: "Assignee", support_group: "Support group", priority: "Priority",
   created: "Ticket created", resolution_notes: "Resolution notes", root_cause: "Root cause", attachment: "Attachment",
@@ -202,7 +203,7 @@ export async function render(view, [number], query = {}) {
     const right = c.author.id === me || (t.can_work && !fromRequester);
     const role = c.is_internal ? html`<span class="tag-internal">${icon("lock")} Internal note · IT only</span>`
       : html`<span class="who-role">${fromRequester ? "Requester" : "IT team"}</span>`;
-    return html`<div class="msg ${right ? "right" : "left"} ${c.is_internal ? "internal" : fromRequester ? "req" : "it"}">
+    return html`<div class="msg ${right ? "right" : "left"} ${c.is_internal ? "internal" : fromRequester ? "req" : "it"}" data-cid="${c.id}">
       <span class="avatar sm">${initials(c.author.full_name)}</span>
       <div class="msg-col"><div class="msg-meta"><b>${c.author.id === me ? "You" : c.author.full_name}</b>${empId(c.author.employee_code)}${role}</div>
         <div class="bubble prose">${c.body}</div>
@@ -307,7 +308,23 @@ export async function render(view, [number], query = {}) {
   // ---------------------------------------------------------------- behaviour
   async function reload(msg) {
     await loadAll(); draw(); if (msg) toast(msg); refreshUnread();
+    live.sync();   // our own change: don't reload a second time for it
   }
+
+  // Someone else replied, changed the status, added a file…: show it without a page refresh
+  const live = watch({ ticket: number }, async () => {
+    const seen = new Set(comments.map((c) => c.id));
+    const oldStatus = t.status.code, oldFiles = attachments.length;
+    await keepState(view, async () => { await loadAll(); draw(); });
+    const fresh = comments.filter((c) => !seen.has(c.id) && c.author.id !== state.me.id);
+    if (fresh.length) {
+      const one = fresh.every((c) => c.author.id === fresh[0].author.id);
+      toast(one ? `New ${fresh.length === 1 ? "reply" : "replies"} from ${fresh[0].author.full_name}` : `${fresh.length} new replies`);
+      for (const c of fresh) document.querySelector(`[data-cid="${c.id}"]`)?.classList.add("live-new");
+    } else if (t.status.code !== oldStatus) toast(`Status changed to ${t.status.name}`);
+    else if (attachments.length > oldFiles) toast("New attachment added");
+    refreshUnread();
+  });
 
   function wire() {
     $("#star-btn", view)?.addEventListener("click", async () => {
@@ -564,4 +581,5 @@ export async function render(view, [number], query = {}) {
     if (card) { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.classList.add("flash"); }
     if (attachments.length) openViewer({ number, files: attachments.slice(), index: 0, canDelete: !!t.can_work, onDeleted: () => reload() });
   }
+  return () => live.stop();
 }

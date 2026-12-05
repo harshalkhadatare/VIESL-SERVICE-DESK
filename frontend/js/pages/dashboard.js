@@ -1,4 +1,5 @@
 import { api } from "../api.js";
+import { watch } from "../live.js";
 import { state, can, catalog, supportGroups } from "../state.js";
 import { $, html, mount, icon, fmtRelative, fmtMinutes, fmtNum, statusBadge, prioBadge, emptyState, errorToast,
   skeletonRows, toast } from "../ui.js";
@@ -55,7 +56,7 @@ async function renderEmployee(view, showSwitch) {
     location.hash = `#/kb?q=${encodeURIComponent(e.target.q.value.trim())}`;
   });
 
-  try {
+  const fill = async (quiet = false) => { try {
     const [d, kb] = await Promise.all([api.get("/dashboard/employee"), api.get("/kb/articles", { limit: 5 })]);
     if (!$("#emp-kpis", view)?.isConnected) return;
     const s = d.summary;
@@ -74,7 +75,10 @@ async function renderEmployee(view, showSwitch) {
     rowLinks(view);
     mount($("#pop", view), kb.length ? html`${kb.map((a) => html`<li><a class="item" href="#/kb/${a.id}">${a.title}
       <div class="t-sub2">${a.category || "General"}</div></a></li>`)}` : html`<li class="muted small">No articles yet.</li>`);
-  } catch (e) { errorToast(e); }
+  } catch (e) { if (!quiet) errorToast(e); } };
+  await fill();
+  const live = watch({ tickets: true }, () => fill(true));   // status of my tickets updates by itself
+  return () => live.stop();
 }
 
 
@@ -152,8 +156,8 @@ async function renderOps(view) {
     } catch (e) { errorToast(e); }
   });
   await load(view);
-  const t = setInterval(() => { if (!document.hidden) load(view, true); }, 120000);
-  return () => clearInterval(t);
+  const live = watch({ tickets: true }, () => load(view, true));   // numbers update when tickets change
+  return () => live.stop();
 }
 
 function isoDaysAgo(n) {

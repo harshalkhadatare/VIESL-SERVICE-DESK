@@ -1970,3 +1970,7 @@ td.u-comp .co-tag { white-space: normal; background: none; border: 0; padding: 0
 .att-sub svg { width: 12px; height: 12px; vertical-align: -2px; }
 .tk-fno { flex: none; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center;
   font-size: 11.5px; font-weight: 800; background: var(--surface-2); border: 1px solid var(--border); color: var(--muted); align-self: center; }
+
+/* Live updates: a reply that just arrived glows briefly */
+@keyframes live-glow { 0% { box-shadow: 0 0 0 0 rgba(37, 99, 235, .55); } 100% { box-shadow: 0 0 0 14px rgba(37, 99, 235, 0); } }
+.live-new .bubble, .live-new .tk-bubble { animation: live-glow 1.6s ease-out 2; }

@@ -6,6 +6,7 @@ import { $, $$, html, mount, icon, fmtDate, fmtRelative, toast, errorToast, empt
 import { navigate, refreshTaskAccess } from "../app.js";
 import { openViewer, downloadFile, loadThumbs, isPdf, isImage } from "../viewer.js";
 import { readClipboardFiles, onPasteFiles } from "../paste.js";
+import { watch, keepState } from "../live.js";
 
 export const PRIO = { high: ["High", "danger"], medium: ["Medium", "warn"], low: ["Low", "info"] };
 const STATUS = {
@@ -103,6 +104,8 @@ export async function renderOverview(view, _p, query = {}) {
     load();
   });
   await load();
+  const live = watch({ tasks: true }, () => load());
+  return () => live.stop();
 }
 
 function eventLine(e) {
@@ -422,12 +425,12 @@ export async function renderList(view, _p, query = {}) {
     finally { busy(btn, false); }
   });
 
-  async function load() {
+  async function load(quiet = false) {
     const url = new URLSearchParams(Object.entries({ ...f, layout, preset }).filter(([k, v]) => v && !k.startsWith("_")));
     history.replaceState(null, "", `#/tasks/list?${url}`);
     $("#tl-preset-name", view).textContent = presetName();
     chips();
-    mount($("#tl-body", view), html`<div class="tk-panel"><div class="card-body">${skeletonRows(5, 4)}</div></div>`);
+    if (!quiet) mount($("#tl-body", view), html`<div class="tk-panel"><div class="card-body">${skeletonRows(5, 4)}</div></div>`);
     try {
       const r = await api.get("/tasks", params());
       if (!$("#tl-body", view)?.isConnected) return;
@@ -563,6 +566,8 @@ export async function renderList(view, _p, query = {}) {
   }
 
   await Promise.all([load(), counters()]);
+  const live = watch({ tasks: true }, () => Promise.all([load(true), counters()]));
+  return () => live.stop();
 }
 
 // ======================================================================= Performance
@@ -864,7 +869,7 @@ function chatCard(t) {
     }
     const mine = e.author && e.author.id === state.me.id;
     const tag = TAGS[e.kind] ? TAGS[e.kind](e) : "";
-    return html`${sep}<div class="tk-msg ${mine ? "mine" : ""}">
+    return html`${sep}<div class="tk-msg ${mine ? "mine" : ""}" data-eid="${e.id}">
       ${mine ? "" : html`<span class="avatar">${initials(e.author?.name || "S")}</span>`}
       <div class="tk-bubble-wrap">
         <div class="tk-msg-head"><b>${mine ? "You" : (e.author?.name || "System")}</b>${roleOf(e.author) ? html`<span class="tk-role">${roleOf(e.author)}</span>` : ""}
@@ -892,11 +897,13 @@ export async function renderDetail(view, [number], query = {}) {
     if (msg) toast(msg);
     draw();
     refreshTaskAccess();
+    live?.sync();   // our own change: don't reload a second time for it
   }
   const act = async (path, body, msg) => {
-    try { t = await api.post(`/tasks/${number}/${path}`, body || {}); toast(msg); draw(); refreshTaskAccess(); return true; }
+    try { t = await api.post(`/tasks/${number}/${path}`, body || {}); toast(msg); draw(); refreshTaskAccess(); live?.sync(); return true; }
     catch (e) { errorToast(e); return false; }
   };
+  let live = null;
 
   function draw() {
     const c = t.can;
@@ -1091,5 +1098,20 @@ export async function renderDetail(view, [number], query = {}) {
 
   try { await reload(); } catch (e) {
     mount(view, html`<div class="card">${emptyState("Task not found", "It may have been removed, or it isn't shared with you.", "lock")}</div>`);
+    return undefined;
   }
+  // A new message, progress, approval or file from someone else: show it without a page refresh
+  live = watch({ task: number }, async () => {
+    const seen = new Set(t.events.map((e) => e.id));
+    await keepState(view, async () => { t = await api.get(`/tasks/${number}`); draw(); });
+    const fresh = t.events.filter((e) => !seen.has(e.id) && e.author && e.author.id !== state.me.id);
+    if (fresh.length) {
+      const e = fresh[fresh.length - 1];
+      const one = fresh.every((x) => x.author.id === e.author.id);
+      toast(one ? `New update from ${e.author.name}` : `${fresh.length} new updates`);
+      for (const x of fresh) document.querySelector(`[data-eid="${x.id}"]`)?.classList.add("live-new");
+    }
+    refreshTaskAccess();
+  });
+  return () => live.stop();
 }

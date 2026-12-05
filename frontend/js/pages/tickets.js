@@ -1,4 +1,5 @@
 import { api } from "../api.js";
+import { watch } from "../live.js";
 import { state, can, isStaff, catalog, supportGroups } from "../state.js";
 import { $, $$, html, mount, icon, fmtRelative, fmtDate, statusBadge, prioBadge, slaBadge, skeletonRows, emptyState,
   errorToast, debounce, toast, initials, empId, deskBadge } from "../ui.js";
@@ -120,12 +121,12 @@ export async function render(view, _p, query) {
     load();
   });
 
-  async function load() {
+  async function load(quiet = false) {
     syncTabs(); pushUrl();
     const nAct = activeFilters();
     $("#f-count", view).textContent = nAct ? String(nAct) : "";
     $("#f-reset", view).classList.toggle("has", nAct > 0);
-    mount($("#rows", view), skeletonRows(6, cols));
+    if (!quiet) mount($("#rows", view), skeletonRows(6, cols));
     try {
       const page = Number(f.page || 1);
       const r = await api.get("/tickets", { ...Object.fromEntries(KEYS.filter((k) => k !== "page").map((k) => [k, f[k]])), page, page_size: 25 });
@@ -284,7 +285,9 @@ export async function render(view, _p, query) {
   document.addEventListener("click", outside);
 
   await load();
+  const live = watch({ tickets: true }, () => load(true));   // new tickets and changes appear by themselves
   return () => {
+    live.stop();
     closeMenu();
     view.removeEventListener("click", onKebab);
     view.removeEventListener("click", onRowAction, true);

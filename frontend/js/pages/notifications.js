@@ -1,4 +1,5 @@
 import { api } from "../api.js";
+import { watch } from "../live.js";
 import { $, $$, html, mount, icon, fmtRelative, fmtDate, emptyState, errorToast, toast, initials } from "../ui.js";
 import { refreshUnread, notifArea } from "../app.js";
 
@@ -120,4 +121,6 @@ export async function render(view, _p, query = {}) {
     try { await api.post(`/notifications/read-all${area ? `?area=${area}` : ""}`); toast("All notifications marked as read."); refreshUnread(); load(); } catch (e) { errorToast(e); }
   });
   await load();
+  const live = watch({ unread: true }, () => load());   // a new notification appears by itself
+  return () => live.stop();
 }
