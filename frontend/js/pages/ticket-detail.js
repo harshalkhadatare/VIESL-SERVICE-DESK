@@ -43,9 +43,12 @@ export async function render(view, [number], query = {}) {
   let t, comments, history, attachments, tab = "conversation", composeInternal = false;
   const statusNames = Object.fromEntries((await catalog()).statuses.map((s) => [s.code, s.name]));
 
+  let unreadNotes = 0;   // my unread notifications about this ticket
   async function loadAll() {
-    const r = await api.get(`/tickets/${number}/full`);   // one request for the whole page
+    const [r, n] = await Promise.all([api.get(`/tickets/${number}/full`),   // one request for the whole page
+      api.get("/notifications", { ticket: number, unread_only: true, page_size: 1 }).catch(() => null)]);
     [t, comments, history, attachments] = [r.ticket, r.comments, r.history, r.attachments];
+    unreadNotes = n ? n.total : 0;
   }
   try { await loadAll(); } catch (e) {
     mount(view, html`<div class="card">${emptyState(e.status === 404 ? "Ticket not found" : "Could not load ticket",
@@ -91,6 +94,9 @@ export async function render(view, [number], query = {}) {
       ${t.status.code === "RESOLVED" && isRequester() ? html`<div class="notice" style="margin-bottom:20px">${icon("info")}
         <div><b>This ticket has been resolved</b>Please confirm the fix, or tell us if it's still not working.</div></div>` : ""}
 
+      ${unreadNotes ? html`<div class="tk-unread" role="status">${icon("bell")}
+        <span>You have <b>${unreadNotes} unread notification${unreadNotes === 1 ? "" : "s"}</b> about this ticket.</span>
+        <button class="btn sm primary" id="notes-read">${icon("check")} Mark as read</button></div>` : ""}
       <div class="grid grid-main-side">
         <div class="stack">
           <div class="card"><div class="card-head"><h2>Description</h2><span class="hint">${fmtDate(t.created_at)}</span></div>
@@ -327,6 +333,13 @@ export async function render(view, [number], query = {}) {
   });
 
   function wire() {
+    $("#notes-read", view)?.addEventListener("click", async (e) => {
+      busy(e.currentTarget);
+      try {
+        await api.post(`/notifications/read-ticket/${encodeURIComponent(number)}`);
+        unreadNotes = 0; refreshUnread(); draw(); toast("Notifications for this ticket marked as read.");
+      } catch (ex) { errorToast(ex); busy(e.currentTarget, false); }
+    });
     $("#star-btn", view)?.addEventListener("click", async () => {
       const on = !t.starred;
       try { await api.put(`/tickets/${number}/star`, { starred: on }); t.starred = on; draw(); toast(on ? "Starred — find it in the ★ Starred tab." : "Star removed."); }

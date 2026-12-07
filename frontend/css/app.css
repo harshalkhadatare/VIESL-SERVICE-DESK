@@ -2091,3 +2091,45 @@ html[data-mode="dark"] .tr-stat.good b { color: #4ade80; } html[data-mode="dark"
   .hero.live, .hero-blob, .live-dot, .hero-cta:hover::after { animation: none !important; }
   .hero.live:hover, .hero-cta:hover, .shell .content .kpi:hover, .tr-stat:hover { transform: none !important; }
 }
+
+/* Notifications: each row has its own ☆ Star and ✓ Read buttons */
+.nf-row { position: relative; border-top: 1px solid var(--border); }
+.nf-row:first-child { border-top: 0; }
+.nf-row .nf-item { border-top: 0; padding-right: 128px; }
+.nf-acts { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; align-items: center; }
+.nf-row .nf-time { margin-left: auto; }
+.nf-act { display: inline-flex; align-items: center; gap: 5px; height: 30px; min-width: 30px; padding: 0 9px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface); color: var(--muted); font: inherit; font-size: 12px; font-weight: 600;
+  cursor: pointer; transition: background .15s, color .15s, border-color .15s, transform .15s; }
+.nf-act svg { width: 15px; height: 15px; }
+.nf-act:hover { color: var(--primary); border-color: var(--primary); transform: translateY(-1px); }
+.nf-act.star { padding: 0; justify-content: center; width: 30px; }
+.nf-act.star svg path { fill: none; stroke: currentColor; stroke-width: 1.8; }
+.nf-act.star.on { color: #f59e0b; border-color: #fcd34d; background: #fffbeb; }
+.nf-act.star.on svg path { fill: #f59e0b; stroke: #f59e0b; }
+.nf-act.read:not(.done) { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); background: var(--primary-soft); }
+.nf-act.read.done { opacity: .75; }
+.nf-act.read.done:hover { opacity: 1; }
+html[data-mode="dark"] .nf-act.star.on { background: rgba(245, 158, 11, .15); border-color: rgba(245, 158, 11, .45); }
+/* time moves under the buttons' row */
+.nf-row .nf-top { padding-right: 0; }
+@media (max-width: 640px) {
+  .nf-row .nf-item { padding-right: 14px; padding-bottom: 50px; }
+  .nf-acts { top: auto; bottom: 10px; right: 14px; }
+}
+
+/* Company name: long names (e.g. "Vision Infra Equipment Solutions Limited") wrap instead of spilling out */
+.co-tag { white-space: normal; max-width: 100%; overflow-wrap: anywhere; line-height: 1.35; border-radius: 10px; }
+dd .co-tag { display: inline-block; }
+
+/* Ticket page: "you have unread notifications about this ticket" */
+.tk-unread { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; margin-bottom: 14px; border-radius: 12px;
+  background: var(--primary-soft); border: 1px solid color-mix(in srgb, var(--primary) 30%, var(--border)); font-size: 13.5px; }
+.tk-unread svg { width: 17px; height: 17px; color: var(--primary); flex: none; }
+.tk-unread span { flex: 1; min-width: 180px; }
+.tk-unread, .tk-unread span, .tk-unread b { color: var(--text); }
+html[data-mode="dark"] .tk-unread { background: rgba(59, 130, 246, .14); }
+.seg button svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 3px; }
+.nf-row .nf-item { padding-right: 160px; }
+@media (max-width: 640px) { .nf-row .nf-item { padding-right: 14px; } }
+.tk-unread .btn svg { color: inherit; width: 15px; height: 15px; }

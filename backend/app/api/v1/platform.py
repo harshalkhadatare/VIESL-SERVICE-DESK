@@ -34,6 +34,7 @@ class NotificationOut(BaseModel):
     assignee_name: str | None = None      # current assigned IT administrator (tickets) / people on the task
     email_status: str = "none"
     area: str = "desk"                    # "desk" = IT ticket, "tasks" = Task management
+    starred: bool | None = None           # the ticket is starred by me (None: not about a ticket)
 
 
 def _notif_out(n: Notification, t: Ticket | None, task=None) -> NotificationOut:
@@ -73,6 +74,7 @@ def _area(stmt, area: str | None):
 @router.get("/notifications", response_model=Page[NotificationOut], tags=["Notifications"])
 def notifications(unread_only: bool = False, kind: str | None = Query(None, pattern="^(messages|updates|alerts)$"),
                   area: str | None = Query(None, pattern="^(tasks|desk)$"),
+                  starred_only: bool = False, ticket: str | None = Query(None, max_length=40),
                   page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
                   p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     stmt = _area(select(Notification).where(Notification.user_id == p.id), area)
@@ -80,6 +82,12 @@ def notifications(unread_only: bool = False, kind: str | None = Query(None, patt
         stmt = stmt.where(Notification.is_read.is_(False))
     if kind:
         stmt = stmt.where(Notification.event.in_(NOTIF_KINDS[kind]))
+    from app.models import TicketUserFlag
+    my_stars = select(TicketUserFlag.ticket_id).where(TicketUserFlag.user_id == p.id, TicketUserFlag.starred.is_(True))
+    if starred_only:
+        stmt = stmt.where(Notification.ticket_id.in_(my_stars))
+    if ticket:
+        stmt = stmt.where(Notification.ticket_id.in_(select(Ticket.id).where(Ticket.number == ticket)))
     total = db.scalar(select(func.count()).select_from(stmt.subquery()))
     rows = db.scalars(stmt.order_by(Notification.created_at.desc(), Notification.id.desc())
                       .offset((page - 1) * page_size).limit(page_size)).all()
@@ -88,8 +96,14 @@ def notifications(unread_only: bool = False, kind: str | None = Query(None, patt
     from app.models.task import Task
     kids = {n.task_id for n in rows if n.task_id}
     tasks = {t.id: t for t in db.scalars(select(Task).where(Task.id.in_(kids)))} if kids else {}
-    return Page(items=[_notif_out(n, tickets.get(n.ticket_id), tasks.get(n.task_id)) for n in rows],
-                total=total, page=page, page_size=page_size)
+    starred = set(db.scalars(my_stars.where(TicketUserFlag.ticket_id.in_(tids)))) if tids else set()
+    items = []
+    for n in rows:
+        o = _notif_out(n, tickets.get(n.ticket_id), tasks.get(n.task_id))
+        if n.ticket_id and n.ticket_id in tickets:
+            o.starred = n.ticket_id in starred
+        items.append(o)
+    return Page(items=items, total=total, page=page, page_size=page_size)
 
 
 @router.get("/notifications/unread-count", tags=["Notifications"])
@@ -108,6 +122,27 @@ def mark_read(nid: int, p: Principal = Depends(get_principal), db: Session = Dep
     n.is_read = True
     db.commit()
     return Response(status_code=204)
+
+
+@router.post("/notifications/{nid}/unread", status_code=204, tags=["Notifications"])
+def mark_unread(nid: int, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    n = db.scalar(select(Notification).where(Notification.id == nid, Notification.user_id == p.id))
+    if not n:
+        raise NotFound("Notification not found.")
+    n.is_read = False
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/notifications/read-ticket/{number}", tags=["Notifications"])
+def mark_ticket_read(number: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Mark all of my notifications about one ticket as read (the button on the ticket page)."""
+    from sqlalchemy import update
+    r = db.execute(update(Notification).where(
+        Notification.user_id == p.id, Notification.is_read.is_(False),
+        Notification.ticket_id.in_(select(Ticket.id).where(Ticket.number == number))).values(is_read=True))
+    db.commit()
+    return {"marked": r.rowcount or 0}
 
 
 @router.post("/notifications/read-all", status_code=204, tags=["Notifications"])
