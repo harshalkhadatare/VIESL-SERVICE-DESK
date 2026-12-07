@@ -2009,7 +2009,6 @@ td.u-comp .co-tag { white-space: normal; background: none; border: 0; padding: 0
 @keyframes hero-float1 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(60px, -30px) scale(1.15); } }
 @keyframes hero-float2 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-70px, 25px) scale(.9); } }
 @keyframes hero-shine { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(260%) skewX(-20deg); } }
-@keyframes hero-wave { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(16deg); } 20%, 40% { transform: rotate(-10deg); } }
 @keyframes live-ping { 0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, .7); } 80%, 100% { box-shadow: 0 0 0 8px rgba(74, 222, 128, 0); } }
 @keyframes ph-out { to { opacity: 0; transform: translateY(-4px); } }
 
@@ -2035,8 +2034,6 @@ td.u-comp .co-tag { white-space: normal; background: none; border: 0; padding: 0
   border-radius: 999px; margin-bottom: 10px; backdrop-filter: blur(6px); }
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; animation: live-ping 2s ease-out infinite; }
 .hero.live h1 { font-size: 26px; letter-spacing: -.01em; text-shadow: 0 2px 12px rgba(0, 0, 0, .18); }
-.wave { display: inline-block; transform-origin: 70% 75%; animation: hero-wave 2.4s ease-in-out 0.6s 2; }
-.hero.live:hover .wave { animation: hero-wave 1.6s ease-in-out infinite; }
 .hero.live .search { position: relative; }
 .hero.live .search input { backdrop-filter: blur(8px); transition: box-shadow .25s ease, background .25s ease, border-color .25s ease; }
 .hero.live .search input:hover { background: rgba(255, 255, 255, .22); }
@@ -2091,6 +2088,6 @@ html[data-mode="dark"] .tr-stat.good b { color: #4ade80; } html[data-mode="dark"
 
 /* People who prefer less motion get a still banner */
 @media (prefers-reduced-motion: reduce) {
-  .hero.live, .hero-blob, .live-dot, .wave, .hero.live:hover .wave, .hero-cta:hover::after { animation: none !important; }
+  .hero.live, .hero-blob, .live-dot, .hero-cta:hover::after { animation: none !important; }
   .hero.live:hover, .hero-cta:hover, .shell .content .kpi:hover, .tr-stat:hover { transform: none !important; }
 }

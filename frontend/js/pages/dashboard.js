@@ -36,7 +36,7 @@ async function renderEmployee(view, showSwitch) {
       <span class="hero-spot" aria-hidden="true"></span>
       <div>
         <div class="hero-kicker"><span class="live-dot"></span> IT Service Desk is online</div>
-        <h1>${greet()}, ${first} <span class="wave" aria-hidden="true">👋</span></h1>
+        <h1>${greet()}, ${first}</h1>
         <p>How can IT help you today? Search for a quick fix or raise a ticket.</p>
         <form class="search" id="kb-quick" role="search">${icon("search")}
           <input type="search" name="q" placeholder="Try: VPN disconnects" aria-label="Search the knowledge base"></form>
