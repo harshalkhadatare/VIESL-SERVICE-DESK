@@ -2003,3 +2003,94 @@ td.u-comp .co-tag { white-space: normal; background: none; border: 0; padding: 0
 .app-tip img { width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--border); flex: none; }
 .app-tip span { flex: 1; }
 .app-tip .btn { flex: none; }
+
+/* ===================== Employee home: a livelier welcome banner ===================== */
+@keyframes hero-flow { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+@keyframes hero-float1 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(60px, -30px) scale(1.15); } }
+@keyframes hero-float2 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-70px, 25px) scale(.9); } }
+@keyframes hero-shine { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(260%) skewX(-20deg); } }
+@keyframes hero-wave { 0%, 60%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(16deg); } 20%, 40% { transform: rotate(-10deg); } }
+@keyframes live-ping { 0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, .7); } 80%, 100% { box-shadow: 0 0 0 8px rgba(74, 222, 128, 0); } }
+@keyframes ph-out { to { opacity: 0; transform: translateY(-4px); } }
+
+.hero.live {
+  background: linear-gradient(120deg, #0b2a6f, #1d4ed8, #4f46e5, #7c3aed, #c026d3, #2563eb, #0b2a6f);
+  background-size: 400% 400%; animation: hero-flow 18s ease-in-out infinite;
+  box-shadow: 0 18px 50px rgba(37, 99, 235, .35), inset 0 1px 0 rgba(255, 255, 255, .25);
+  transition: box-shadow .4s ease, transform .4s ease; isolation: isolate;
+}
+.hero.live:hover { box-shadow: 0 24px 60px rgba(124, 58, 237, .42), inset 0 1px 0 rgba(255, 255, 255, .3); transform: translateY(-2px); }
+.hero.live::before, .hero.live::after { display: none; }
+/* two soft colour blobs drifting behind the text */
+.hero-blob { position: absolute; border-radius: 50%; filter: blur(40px); opacity: .55; pointer-events: none; z-index: 0 !important; }
+.hero-blob.b1 { width: 300px; height: 300px; left: -60px; bottom: -150px; background: #38bdf8; animation: hero-float1 14s ease-in-out infinite; }
+.hero-blob.b2 { width: 260px; height: 260px; right: 8%; top: -140px; background: #f472b6; animation: hero-float2 16s ease-in-out infinite; }
+/* a light that follows the mouse */
+.hero-spot { position: absolute; inset: 0; z-index: 0 !important; pointer-events: none; opacity: 0; transition: opacity .35s ease;
+  background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, .30), transparent 60%); }
+.hero.live .search > svg { color: #e0e7ff; opacity: .95; z-index: 2; }
+.hero.live:hover .hero-spot { opacity: 1; }
+.hero-kicker { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .02em;
+  color: #e0e7ff; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .2); padding: 4px 11px 4px 9px;
+  border-radius: 999px; margin-bottom: 10px; backdrop-filter: blur(6px); }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; animation: live-ping 2s ease-out infinite; }
+.hero.live h1 { font-size: 26px; letter-spacing: -.01em; text-shadow: 0 2px 12px rgba(0, 0, 0, .18); }
+.wave { display: inline-block; transform-origin: 70% 75%; animation: hero-wave 2.4s ease-in-out 0.6s 2; }
+.hero.live:hover .wave { animation: hero-wave 1.6s ease-in-out infinite; }
+.hero.live .search { position: relative; }
+.hero.live .search input { backdrop-filter: blur(8px); transition: box-shadow .25s ease, background .25s ease, border-color .25s ease; }
+.hero.live .search input:hover { background: rgba(255, 255, 255, .22); }
+.hero.live .search input:focus { background: rgba(255, 255, 255, .26); border-color: #fff; box-shadow: 0 0 0 4px rgba(255, 255, 255, .18), 0 10px 30px rgba(15, 23, 42, .25); }
+.hero.live .search input.ph-swap::placeholder { animation: ph-out .22s ease forwards; }
+/* the button: lifts, glows, and a light sweeps across it */
+.hero-cta { position: relative; overflow: hidden; transition: transform .2s ease, box-shadow .25s ease !important; box-shadow: 0 8px 24px rgba(15, 23, 42, .25); }
+.hero-cta::after { content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(124, 58, 237, .25), transparent); transform: translateX(-120%) skewX(-20deg); }
+.hero-cta:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 14px 34px rgba(15, 23, 42, .35); }
+.hero-cta:hover::after { animation: hero-shine .9s ease; }
+.hero-cta:active { transform: translateY(0) scale(.98); }
+.hero-cta svg { transition: transform .3s ease; }
+.hero-cta:hover svg { transform: rotate(90deg); }
+
+/* KPI tiles on the home page: lift and glow on hover */
+.shell .content .kpi { transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
+.shell .content .kpi:has(.kpi-link):hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(37, 99, 235, .18); border-color: rgba(37, 99, 235, .35); z-index: 1; }
+.shell .content .kpi:has(.kpi-link)::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 0 0 12px 12px;
+  background: linear-gradient(90deg, #2563eb, #7c3aed, #c026d3); transform: scaleX(0); transform-origin: left; transition: transform .35s ease; }
+.shell .content .kpi:has(.kpi-link):hover::after { transform: scaleX(1); }
+
+/* ===================== Employee home: my ticket trend ===================== */
+.my-trend .card-head h2 { display: flex; align-items: center; gap: 8px; }
+.my-trend .card-head h2 svg { width: 18px; height: 18px; color: var(--primary); }
+.seg.sm button { padding: 5px 11px; font-size: 12.5px; }
+.tr-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.tr-stat { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2);
+  transition: transform .2s ease, box-shadow .2s ease; }
+.tr-stat:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(15, 23, 42, .08); }
+.tr-stat span { display: block; font-size: 12.5px; color: var(--muted); }
+.tr-stat b { display: block; font-size: 24px; font-weight: 700; letter-spacing: -.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.tr-stat b small { font-size: 12.5px; font-weight: 600; color: var(--muted); margin-left: 3px; }
+.tr-stat em { display: block; font-style: normal; font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+.tr-stat.good b { color: #15803d; } .tr-stat.warn b { color: #b45309; }
+.tr-grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.tr-main .legend { margin-bottom: 4px; }
+.tr-side h3 { font-size: 13px; font-weight: 700; color: var(--text-2, var(--text)); margin: 0 0 10px; }
+.tr-donut { display: flex; align-items: center; gap: 16px; }
+.tr-donut svg { width: 104px; height: 104px; flex: none; }
+.tr-key { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.tr-key i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.tr-key b { margin-left: auto; font-variant-numeric: tabular-nums; }
+html[data-mode="dark"] .tr-stat.good b { color: #4ade80; } html[data-mode="dark"] .tr-stat.warn b { color: #fbbf24; }
+@media (max-width: 900px) {
+  .tr-grid { grid-template-columns: 1fr; }
+  .tr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .my-trend .card-head { flex-wrap: wrap; gap: 10px; }
+  .hero.live h1 { font-size: 21px; }
+  .hero-blob { opacity: .4; }
+}
+
+/* People who prefer less motion get a still banner */
+@media (prefers-reduced-motion: reduce) {
+  .hero.live, .hero-blob, .live-dot, .wave, .hero.live:hover .wave, .hero-cta:hover::after { animation: none !important; }
+  .hero.live:hover, .hero-cta:hover, .shell .content .kpi:hover, .tr-stat:hover { transform: none !important; }
+}

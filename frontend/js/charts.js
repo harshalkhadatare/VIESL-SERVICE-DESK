@@ -15,7 +15,7 @@ function tipHandlers(svg) {
 }
 
 /** Two-series trend line (created vs resolved). */
-export function trendChart(el, points) {
+export function trendChart(el, points, { word = "created", axis = null } = {}) {
   const W = 640, H = 220, L = 34, R = 12, T = 12, B = 28;
   const max = Math.max(4, ...points.map((p) => Math.max(p.created, p.resolved)));
   const nice = Math.ceil(max / 4) * 4;
@@ -25,15 +25,17 @@ export function trendChart(el, points) {
   const area = `${path("created")} L${x(points.length - 1)},${y(0)} L${x(0)},${y(0)} Z`;
   const ticks = [0, 1, 2, 3, 4].map((i) => (nice / 4) * i);
   const step = Math.ceil(points.length / 7);
-  const label = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  const dayLabel = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+  const label = (p) => p.label || dayLabel(p.date);          // tooltip text
+  const axisLabel = (p) => (axis ? axis(p) : dayLabel(p.date));
   el.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tickets created and resolved per day">
     <g class="grid">${ticks.map((t) => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}"/><text x="${L - 8}" y="${y(t) + 4}" text-anchor="end">${t}</text>`).join("")}</g>
     <path d="${area}" fill="var(--chart-1)" opacity=".08"/>
     <path d="${path("resolved")}" fill="none" stroke="var(--chart-2)" stroke-width="2" stroke-dasharray="5 4"/>
     <path d="${path("created")}" fill="none" stroke="var(--chart-1)" stroke-width="2.2"/>
     ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.created)}" r="3" fill="var(--surface)" stroke="var(--chart-1)" stroke-width="2"/>`).join("")}
-    ${points.map((p, i) => (i % step === 0 || i === points.length - 1) ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${label(p.date)}</text>` : "").join("")}
-    ${points.map((p, i) => `<rect x="${x(i) - (W - L - R) / points.length / 2}" y="${T}" width="${(W - L - R) / points.length}" height="${H - T - B}" fill="transparent" data-tip="${esc(label(p.date))}: ${p.created} created · ${p.resolved} resolved"/>`).join("")}
+    ${points.map((p, i) => ((i % step === 0 && points.length - 1 - i >= step / 2) || i === points.length - 1) ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${esc(axisLabel(p))}</text>` : "").join("")}
+    ${points.map((p, i) => `<rect x="${x(i) - (W - L - R) / points.length / 2}" y="${T}" width="${(W - L - R) / points.length}" height="${H - T - B}" fill="transparent" data-tip="${esc(label(p))}: ${p.created} ${word} · ${p.resolved} resolved"/>`).join("")}
   </svg>`;
   tipHandlers(el.querySelector("svg"));
 }

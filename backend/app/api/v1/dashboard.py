@@ -27,6 +27,13 @@ def employee(p: Principal = Depends(get_principal), db: Session = Depends(get_db
     }
 
 
+@router.get("/my-trend")
+def my_trend(period: str = Query("6m", pattern="^(30d|6m|12m)$"), p: Principal = Depends(get_principal),
+             db: Session = Depends(get_db)):
+    """My own tickets over time — raised vs resolved, how fast, by category and status."""
+    return dash.my_trend(db, p, period, p.user.timezone)
+
+
 @router.get("/admin-home")
 def admin_home(p: Principal = Depends(require("dashboard.ops")), db: Session = Depends(get_db)):
     """Simple admin dashboard: tickets needing attention, my open work, team this week."""

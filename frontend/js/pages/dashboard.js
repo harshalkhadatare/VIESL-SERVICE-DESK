@@ -31,16 +31,33 @@ async function renderEmployee(view, showSwitch) {
   const first = state.me.full_name.split(" ")[0];
   mount(view, html`
     ${showSwitch ? html`<div class="page-head" style="margin-bottom:16px"><div></div>${viewSwitch("mine")}</div>` : ""}
-    <section class="hero">
+    <section class="hero live" id="hero">
+      <span class="hero-blob b1" aria-hidden="true"></span><span class="hero-blob b2" aria-hidden="true"></span>
+      <span class="hero-spot" aria-hidden="true"></span>
       <div>
-        <h1>${greet()}, ${first}</h1>
+        <div class="hero-kicker"><span class="live-dot"></span> IT Service Desk is online</div>
+        <h1>${greet()}, ${first} <span class="wave" aria-hidden="true">👋</span></h1>
         <p>How can IT help you today? Search for a quick fix or raise a ticket.</p>
         <form class="search" id="kb-quick" role="search">${icon("search")}
-          <input type="search" name="q" placeholder="e.g. VPN disconnects, printer offline, ERP report mismatch" aria-label="Search the knowledge base"></form>
+          <input type="search" name="q" placeholder="Try: VPN disconnects" aria-label="Search the knowledge base"></form>
       </div>
-      <a class="btn primary" href="#/tickets/new">${icon("plus")} Raise a ticket</a>
+      <a class="btn primary hero-cta" href="#/tickets/new">${icon("plus")} Raise a ticket</a>
     </section>
     <div class="kpis" style="margin-top:20px" id="emp-kpis">${[1, 2, 3, 4].map(() => html`<div class="kpi"><div class="skeleton" style="width:50%"></div><div class="skeleton" style="width:30%;height:26px;margin-top:8px"></div></div>`)}</div>
+    <div class="card my-trend" style="margin-top:20px">
+      <div class="card-head"><h2>${icon("chart")} My ticket trend</h2>
+        <div class="seg sm" id="tr-period" role="tablist">
+          <button role="tab" data-p="30d">30 days</button><button role="tab" data-p="6m" class="on">6 months</button><button role="tab" data-p="12m">12 months</button></div></div>
+      <div class="card-body">
+        <div class="tr-stats" id="tr-stats">${[1, 2, 3, 4].map(() => html`<div class="tr-stat"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:40%;height:22px;margin-top:8px"></div></div>`)}</div>
+        <div class="tr-grid">
+          <div class="tr-main"><div class="legend"><span><i style="background:var(--chart-1)"></i>Raised</span><span><i style="background:var(--chart-2)"></i>Resolved</span></div>
+            <div id="tr-chart"></div></div>
+          <div class="tr-side"><h3>Where my tickets are now</h3><div id="tr-status"></div>
+            <h3 style="margin-top:16px">What I raise most</h3><div id="tr-cat"></div></div>
+        </div>
+      </div>
+    </div>
     <div class="grid grid-main-side" style="margin-top:20px">
       <div class="card"><div class="card-head"><h2>Recently updated</h2><a href="#/tickets?scope=mine" class="small">View all</a></div>
         <div class="card-body flush"><div class="table-wrap"><table class="data"><thead><tr><th>Ticket</th><th>Subject</th><th>Status</th><th class="hide-sm">Assigned to</th><th class="hide-sm">Updated</th></tr></thead>
@@ -55,6 +72,38 @@ async function renderEmployee(view, showSwitch) {
     e.preventDefault();
     location.hash = `#/kb?q=${encodeURIComponent(e.target.q.value.trim())}`;
   });
+
+  // ---- my ticket trend
+  let period = "6m";
+  const STATUS_COLORS = { "Waiting for you": "#f59e0b", "Being worked on": "#2563eb", Resolved: "#16a34a", Closed: "#64748b", Cancelled: "#cbd5e1" };
+  const dur = (h) => h === null ? "—" : h < 1 ? html`${Math.max(1, Math.round(h * 60))}<small>min</small>`
+    : h < 48 ? html`${Math.round(h)}<small>hrs</small>` : html`${Math.round(h / 24)}<small>days</small>`;
+  async function loadTrend() {
+    const d = await api.get("/dashboard/my-trend", { period });
+    if (!$("#tr-chart", view)?.isConnected) return;
+    const T = d.totals, span = { "30d": "in the last 30 days", "6m": "in the last 6 months", "12m": "in the last 12 months" }[period];
+    mount($("#tr-stats", view), html`
+      <div class="tr-stat"><span>Raised</span><b data-count="${T.raised}">${T.raised}</b><em>${span}</em></div>
+      <div class="tr-stat"><span>Resolved</span><b data-count="${T.resolved}">${T.resolved}</b><em>${span}</em></div>
+      <div class="tr-stat"><span>Average time to fix</span><b>${dur(T.avg_resolution_hours)}</b><em>from raising to resolved</em></div>
+      <div class="tr-stat ${T.on_time_percent !== null && T.on_time_percent < 80 ? "warn" : "good"}"><span>Fixed on time</span>
+        <b>${T.on_time_percent === null ? "—" : html`${T.on_time_percent}<small>%</small>`}</b><em>within the promised time</em></div>`);
+    const axis = { day: (p) => p.label, week: (p) => p.label.replace("Week of ", ""), month: (p) => p.label.slice(0, 3) }[d.bucket];
+    trendChart($("#tr-chart", view), d.points, { word: "raised", axis });
+    const st = d.by_status.filter((s) => s.value);
+    mount($("#tr-status", view), st.length ? html`<div class="tr-donut"><div id="tr-dn">${donut(st, STATUS_COLORS)}</div>
+      <div class="stack" style="gap:7px;flex:1">${st.map((s) => html`<div class="tr-key"><i style="background:${STATUS_COLORS[s.label]}"></i>${s.label}<b>${s.value}</b></div>`)}</div></div>`
+      : html`<p class="muted small">No tickets yet.</p>`);
+    const dsvg = $("#tr-dn svg", view); if (dsvg) tipHandlers(dsvg);
+    mount($("#tr-cat", view), hbars(d.by_category, { max: 5 }));
+    countUp(view);
+  }
+  view.querySelectorAll("#tr-period [data-p]").forEach((b) => b.addEventListener("click", () => {
+    period = b.dataset.p;
+    view.querySelectorAll("#tr-period [data-p]").forEach((x) => x.classList.toggle("on", x === b));
+    loadTrend().catch(errorToast);
+  }));
+  const stopHero = liveHero(view);
 
   const fill = async (quiet = false) => { try {
     const [d, kb] = await Promise.all([api.get("/dashboard/employee"), api.get("/kb/articles", { limit: 5 })]);
@@ -73,12 +122,55 @@ async function renderEmployee(view, showSwitch) {
       html`<tr><td colspan="5">${emptyState("No tickets yet", "When you raise a ticket it will appear here.", "inbox",
         html`<a class="btn primary sm" href="#/tickets/new">Raise your first ticket</a>`)}</td></tr>`);
     rowLinks(view);
+    countUp(view);
     mount($("#pop", view), kb.length ? html`${kb.map((a) => html`<li><a class="item" href="#/kb/${a.id}">${a.title}
       <div class="t-sub2">${a.category || "General"}</div></a></li>`)}` : html`<li class="muted small">No articles yet.</li>`);
   } catch (e) { if (!quiet) errorToast(e); } };
-  await fill();
-  const live = watch({ tickets: true }, () => fill(true));   // status of my tickets updates by itself
-  return () => live.stop();
+  await Promise.all([fill(), loadTrend().catch(() => {})]);
+  const live = watch({ tickets: true }, () => Promise.all([fill(true), loadTrend().catch(() => {})]));   // updates by itself
+  return () => { live.stop(); stopHero(); };
+}
+
+const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Numbers count up from 0 the first time they appear (KPI tiles, trend stats). */
+function countUp(root) {
+  root.querySelectorAll(".kpi .value, .tr-stat b[data-count]").forEach((el) => {
+    if (el.dataset.counted) return;
+    el.dataset.counted = "1";
+    const target = Number(el.dataset.count ?? el.textContent);
+    if (!Number.isFinite(target) || target <= 0 || calm() || el.children.length) return;
+    const t0 = performance.now(), dur = Math.min(900, 300 + target * 40);
+    const tick = (t) => {
+      const k = Math.min(1, (t - t0) / dur);
+      el.textContent = String(Math.round(target * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    el.textContent = "0";
+    requestAnimationFrame(tick);
+  });
+}
+
+/** Welcome banner: a soft light follows the mouse; the search box cycles through example problems. */
+function liveHero(view) {
+  const hero = $("#hero", view), input = $("#kb-quick input", view);
+  if (!hero) return () => {};
+  const move = (e) => {
+    const r = hero.getBoundingClientRect();
+    hero.style.setProperty("--mx", `${((e.clientX - r.left) / r.width) * 100}%`);
+    hero.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`);
+  };
+  hero.addEventListener("pointermove", move);
+  const examples = ["VPN disconnects", "printer offline", "ERP report mismatch", "new Bin code", "Outlook not syncing",
+    "laptop running slow", "password reset", "Wi-Fi not connecting"];
+  let i = 0;
+  const timer = calm() ? null : setInterval(() => {
+    if (document.activeElement === input || input.value) return;
+    i = (i + 1) % examples.length;
+    input.classList.add("ph-swap");
+    setTimeout(() => { input.placeholder = `Try: ${examples[i]}`; input.classList.remove("ph-swap"); }, 220);
+  }, 2800);
+  return () => { clearInterval(timer); hero.removeEventListener("pointermove", move); };
 }
 
 

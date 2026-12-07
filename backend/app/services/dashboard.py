@@ -2,7 +2,7 @@
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, case, func, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import Principal
@@ -29,6 +29,66 @@ def employee_summary(db: Session, p: Principal) -> dict:
         "in_progress": db.scalar(base.where(Ticket.status_code.in_(["ASSIGNED", "IN_PROGRESS", "REOPENED"]))),
         "resolved": db.scalar(base.where(Ticket.status_code == "RESOLVED")),
         "closed": db.scalar(base.where(Ticket.status_code == "CLOSED")),
+    }
+
+
+def my_trend(db: Session, p: Principal, period: str, tz: str) -> dict:
+    """The person's OWN tickets over time (raised vs resolved), for their home page.
+    30d → by day, 6m → by week (Mon), 12m → by month. Only tickets they raised; nothing internal."""
+    z = ZoneInfo(tz)
+    today = datetime.now(z).date()
+    if period == "30d":
+        bucket, keys = "day", [today - timedelta(days=29 - i) for i in range(30)]
+        key = lambda d: d                                                         # noqa: E731
+    elif period == "6m":
+        monday = today - timedelta(days=today.weekday())
+        bucket, keys = "week", [monday - timedelta(weeks=25 - i) for i in range(26)]
+        key = lambda d: d - timedelta(days=d.weekday())                           # noqa: E731
+    else:
+        first = today.replace(day=1)
+        keys = []
+        for i in range(11, -1, -1):
+            y, m = first.year, first.month - i
+            while m <= 0:
+                y, m = y - 1, m + 12
+            keys.append(date(y, m, 1))
+        bucket, key = "month", (lambda d: d.replace(day=1))                       # noqa: E731
+    start_local = datetime.combine(keys[0], datetime.min.time(), tzinfo=z)
+    raised = dict.fromkeys(keys, 0)
+    resolved = dict.fromkeys(keys, 0)
+    mine = Ticket.requester_id == p.id
+    rows = db.scalars(select(Ticket).where(mine, or_(Ticket.created_at >= start_local,
+                                                     Ticket.resolved_at >= start_local))).all()
+    hours, on_time, measured, by_cat = [], 0, 0, {}
+    for t in rows:
+        if t.created_at >= start_local:
+            k = key(t.created_at.astimezone(z).date())
+            if k in raised:
+                raised[k] += 1
+            name = t.category.name if t.category else (t.custom_category or "Other")
+            by_cat[name] = by_cat.get(name, 0) + 1
+        if t.resolved_at and t.resolved_at >= start_local:
+            k = key(t.resolved_at.astimezone(z).date())
+            if k in resolved:
+                resolved[k] += 1
+            hours.append((t.resolved_at - t.created_at).total_seconds() / 3600)
+            if t.sla is not None and t.sla.resolution_due_at is not None:
+                measured += 1
+                on_time += 0 if t.sla.resolution_breached else 1
+    groups = {"Waiting for you": ["PENDING_EMPLOYEE"], "Being worked on": ["SUBMITTED", "ASSIGNED", "IN_PROGRESS",
+              "REOPENED", "PENDING_VENDOR", "PENDING_APPROVAL", "PENDING_CHANGE"], "Resolved": ["RESOLVED"],
+              "Closed": ["CLOSED"], "Cancelled": ["CANCELLED"]}
+    counts = dict(db.execute(select(Ticket.status_code, func.count()).where(mine).group_by(Ticket.status_code)).all())
+    label = {"day": lambda d: d.strftime("%d %b"), "week": lambda d: "Week of " + d.strftime("%d %b"),
+             "month": lambda d: d.strftime("%b %Y")}[bucket]
+    return {
+        "period": period, "bucket": bucket,
+        "points": [{"date": k, "label": label(k), "created": raised[k], "resolved": resolved[k]} for k in keys],
+        "totals": {"raised": sum(raised.values()), "resolved": sum(resolved.values()),
+                   "avg_resolution_hours": round(sum(hours) / len(hours), 1) if hours else None,
+                   "on_time_percent": round(on_time * 100 / measured) if measured else None},
+        "by_category": [{"label": k, "value": v} for k, v in sorted(by_cat.items(), key=lambda x: -x[1])[:6]],
+        "by_status": [{"label": g, "value": sum(counts.get(c, 0) for c in codes)} for g, codes in groups.items()],
     }
 
 
