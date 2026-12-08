@@ -43,7 +43,7 @@ async function renderEmployee(view, showSwitch) {
       </div>
       <a class="btn primary hero-cta" href="#/tickets/new">${icon("plus")} Raise a ticket</a>
     </section>
-    <div class="kpis" style="margin-top:20px" id="emp-kpis">${[1, 2, 3, 4].map(() => html`<div class="kpi"><div class="skeleton" style="width:50%"></div><div class="skeleton" style="width:30%;height:26px;margin-top:8px"></div></div>`)}</div>
+    <div class="home-stats" id="emp-kpis">${[1, 2, 3, 4].map(() => html`<div class="card hs-tile"><div class="skeleton" style="width:50%"></div><div class="skeleton" style="width:30%;height:26px;margin-top:10px"></div></div>`)}</div>
     <div class="card my-trend" style="margin-top:20px">
       <div class="card-head"><h2>${icon("chart")} My ticket trend</h2>
         <div class="seg sm" id="tr-period" role="tablist">
@@ -113,10 +113,10 @@ async function renderEmployee(view, showSwitch) {
     if (!$("#emp-kpis", view)?.isConnected) return;
     const s = d.summary;
     mount($("#emp-kpis", view), html`
-      ${kpi("Open tickets", s.open, "#/tickets?scope=mine&status=open")}
-      ${kpi("Awaiting your reply", s.awaiting_me, "#/tickets?scope=mine&status=PENDING_EMPLOYEE", s.awaiting_me ? "warn" : "")}
-      ${kpi("Being worked on", s.in_progress, "#/tickets?scope=mine&status=ASSIGNED,IN_PROGRESS,REOPENED")}
-      ${kpi("Fixed — please confirm", s.resolved, "#/tickets?scope=mine&status=RESOLVED")}`);
+      ${homeStat("Open tickets", s.open, "#/tickets?scope=mine&status=open", "ticket", "blue", "not closed yet")}
+      ${homeStat("Awaiting your reply", s.awaiting_me, "#/tickets?scope=mine&status=PENDING_EMPLOYEE", "send", s.awaiting_me ? "amber" : "slate", s.awaiting_me ? "IT is waiting for your answer" : "nothing needs your reply")}
+      ${homeStat("Being worked on", s.in_progress, "#/tickets?scope=mine&status=ASSIGNED,IN_PROGRESS,REOPENED", "clock", "violet", "IT is working on these")}
+      ${homeStat("Fixed — please confirm", s.resolved, "#/tickets?scope=mine&status=RESOLVED", "check", s.resolved ? "green" : "slate", s.resolved ? "check the fix and close it" : "nothing to confirm")}`);
     mount($("#emp-recent", view), d.recent.length ? html`${d.recent.map((t) => html`
       <tr class="clickable" data-href="#/tickets/${t.number}"><td><span class="t-id">${t.number}</span></td>
       <td><span class="t-subject">${t.subject}</span></td><td>${statusBadge(t.status)}</td>
@@ -177,6 +177,12 @@ function liveHero(view) {
 }
 
 
+/** Home page tiles (same look as the "My ticket trend" tiles). */
+function homeStat(label, value, href, ic, tone, foot) {
+  return html`<a class="card hs-tile ${tone}" href="${href}" title="Open: ${label}">
+    <div class="hs-top"><span class="hs-ic">${icon(ic)}</span><span class="hs-lbl">${label}</span>${icon("chevRight")}</div>
+    <b class="hs-num" data-count="${value ?? 0}">${value ?? "—"}</b><em class="hs-foot">${foot}</em></a>`;
+}
 function kpi(label, value, href, tone = "", foot = "") {
   return html`<div class="kpi ${tone}">${href ? html`<a class="kpi-link" href="${href}" aria-label="${label}"></a>` : ""}
     <div class="label">${label}</div><div class="value">${value ?? "—"}</div>${foot ? html`<div class="foot">${foot}</div>` : ""}</div>`;
