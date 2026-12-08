@@ -108,6 +108,19 @@ export function fmtDate(v, withTime = true) {
   return d.toLocaleString("en-IN", { timeZone: TZ, day: "2-digit", month: "short", year: "numeric",
     ...(withTime ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}) });
 }
+/** Ticket list label: "Today · 12:29", "Yesterday · 16:02" or "05 Dec 2026 · 14:10" (in the app's time zone). */
+export function dayLabel(v) {
+  if (!v) return null;
+  const d = new Date(v), day = (x) => x.toLocaleDateString("en-CA", { timeZone: TZ });
+  const time = d.toLocaleTimeString("en-IN", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+  const today = day(new Date()), yest = day(new Date(Date.now() - 86400000));
+  const full = d.toLocaleString("en-IN", { timeZone: TZ, weekday: "short", day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hour12: false });
+  if (day(d) === today) return { kind: "today", text: `Today · ${time}`, full };
+  if (day(d) === yest) return { kind: "yday", text: `Yesterday · ${time}`, full };
+  const date = d.toLocaleDateString("en-IN", { timeZone: TZ, day: "2-digit", month: "short", year: "numeric" });
+  return { kind: "old", text: `${date} · ${time}`, full };
+}
 export function fmtRelative(v) {
   if (!v) return "—";
   const s = (Date.now() - new Date(v).getTime()) / 1000;

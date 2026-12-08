@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { watch } from "../live.js";
 import { state, can, isStaff, catalog, supportGroups } from "../state.js";
-import { $, $$, html, mount, icon, fmtRelative, fmtDate, statusBadge, prioBadge, slaBadge, skeletonRows, emptyState,
+import { $, $$, html, mount, icon, fmtRelative, fmtDate, dayLabel, statusBadge, prioBadge, slaBadge, skeletonRows, emptyState,
   errorToast, debounce, toast, initials, empId, deskBadge } from "../ui.js";
 
 const STAFF_TABS = [
@@ -141,7 +141,10 @@ export async function render(view, _p, query) {
           <td class="star-col c-star"><button class="star-btn ${t.starred ? "on" : ""}" data-star="${t.number}" aria-pressed="${t.starred}"
             title="${t.starred ? "Starred — click to remove" : "Star this ticket"}" aria-label="Star ${t.number}">${icon("star")}</button></td>
           <td class="c-id"><span class="t-id">${t.number}</span>${t.is_new ? html`<span class="new-pill">New</span>` : ""}</td>
-          <td class="c-subj"><span class="t-subject" title="${t.subject}">${t.subject}</span><span class="t-sub2">${deskBadge(t.desk)} ${staff ? t.category : t.ticket_type === "incident" ? "Incident" : "Service request"}${canAssign ? html` · ${fmtRelative(t.updated_at)}` : ""}</span></td>
+          <td class="c-subj"><span class="t-titleline"><span class="t-subject" title="${t.subject}">${t.subject}</span>${(() => {
+            const d = dayLabel(t.created_at);
+            return d ? html`<span class="t-when ${d.kind}" title="Raised ${d.full}">${d.text}</span>` : "";
+          })()}</span><span class="t-sub2">${deskBadge(t.desk)} ${staff ? t.category : t.ticket_type === "incident" ? "Incident" : "Service request"}${canAssign ? html` · ${fmtRelative(t.updated_at)}` : ""}</span></td>
           <td class="c-status">${statusBadge(t.status)}</td><td class="c-prio">${prioBadge(t.priority.code)}</td>
           <td class="hide-sm c-req" data-label="${staff ? "Raised by" : "Category"}">${staff ? html`<a class="req-link name-id" data-req="${t.requester_code || ""}" title="Show all tickets raised by ${t.requester}">${t.requester}${empId(t.requester_code)}</a><div class="t-sub2">${[t.department, t.requester_company].filter(Boolean).join(" · ")}</div>` : t.category}</td>
           <td class="hide-sm c-asg" data-label="Assigned to">${t.assignee ? html`<span class="name-id">${t.assignee}${empId(t.assignee_code)}</span>` : html`<span class="muted">Unassigned</span>`}</td>
