@@ -2273,3 +2273,20 @@ html[data-mode="dark"] .hs-tile.amber .hs-num { color: #fcd34d; } html[data-mode
   .hs-top { min-height: 34px; }
   .hs-num { margin-top: 2px; }
 }
+
+/* Dashboard → Today (compact): two small tiles, sized like the KPI row above */
+.today-mod.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.today-mod.compact .td-tile { flex-direction: row; align-items: center; gap: 14px; padding: 14px 18px; }
+.today-mod.compact .td-tile::after { height: 3px; }
+.today-mod.compact .td-ic { width: 38px; height: 38px; border-radius: 11px; }
+.today-mod.compact .td-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.today-mod.compact .td-lbl { font-size: 13px; font-weight: 500; color: var(--muted); }
+.today-mod.compact .td-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.today-mod.compact .td-num { font-size: 26px; font-weight: 700; line-height: 1.1; }
+.today-mod.compact .td-delta { font-size: 11.5px; padding: 1px 8px; }
+.today-mod.compact .td-meta { margin-top: 0; font-size: 12px; }
+.today-mod.compact .kpi-go { color: var(--muted); display: inline-flex; flex: none; opacity: .55; transition: opacity .15s, transform .15s; }
+.today-mod.compact .kpi-go svg { width: 16px; height: 16px; }
+.today-mod.compact a.td-tile:hover .kpi-go { opacity: 1; transform: translateX(2px); }
+@media (max-width: 1100px) { .today-mod.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .today-mod.compact { grid-template-columns: minmax(0, 1fr); gap: 12px; } .today-mod.compact .td-num { font-size: 24px; } }
