@@ -2229,3 +2229,10 @@ html[data-mode="dark"] .td-delta.bad { background: rgba(245, 158, 11, .16); colo
   .td-list .prio, .td-list .badge { display: none; }
 }
 .today-mod > * { min-width: 0; }
+/* Home → My ticket trend: Raised / Resolved open the matching tickets */
+a.tr-stat.link { color: inherit; text-decoration: none; cursor: pointer; }
+a.tr-stat.link span { display: flex; align-items: center; gap: 4px; }
+a.tr-stat.link span svg { width: 14px; height: 14px; margin-left: auto; opacity: .45; transition: opacity .15s, transform .15s; }
+a.tr-stat.link:hover { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); }
+a.tr-stat.link:hover span svg { opacity: 1; transform: translateX(2px); color: var(--primary); }
+a.tr-stat.link:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

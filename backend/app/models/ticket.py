@@ -4,6 +4,7 @@ from sqlalchemy import (
     LargeBinary, BigInteger, Boolean, CheckConstraint, ForeignKey, Index, Integer, Unicode, UniqueConstraint, false,
 )
 from sqlalchemy.dialects import mssql
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, CreatedByMixin, LongText, TimestampMixin, UTCDateTime, utcnow
@@ -67,6 +68,20 @@ class Ticket(Base, TimestampMixin, CreatedByMixin):
     assigned_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    @hybrid_property
+    def done_at(self) -> datetime | None:
+        """When the ticket was finished — the one "resolved" date every count uses (home page, dashboards,
+        today, performance): the resolved time, or for a ticket closed without one (e.g. closed automatically
+        after no reply from the employee) the closed time. Cancelled tickets are never "resolved"."""
+        if self.resolved_at is not None:
+            return self.resolved_at
+        return self.closed_at if self.status_code == "CLOSED" else None
+
+    @done_at.expression
+    def done_at(cls):
+        from sqlalchemy import case, func
+        return func.coalesce(cls.resolved_at, case((cls.status_code == "CLOSED", cls.closed_at), else_=None))
     closed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     closure_reason: Mapped[str | None] = mapped_column(Unicode(30))  # confirmed|auto|staff|cancelled
     reopen_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

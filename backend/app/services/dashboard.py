@@ -58,7 +58,7 @@ def my_trend(db: Session, p: Principal, period: str, tz: str) -> dict:
     resolved = dict.fromkeys(keys, 0)
     mine = Ticket.requester_id == p.id
     rows = db.scalars(select(Ticket).where(mine, or_(Ticket.created_at >= start_local,
-                                                     Ticket.resolved_at >= start_local))).all()
+                                                     Ticket.done_at >= start_local))).all()
     hours, on_time, measured, by_cat = [], 0, 0, {}
     for t in rows:
         if t.created_at >= start_local:
@@ -67,11 +67,12 @@ def my_trend(db: Session, p: Principal, period: str, tz: str) -> dict:
                 raised[k] += 1
             name = t.category.name if t.category else (t.custom_category or "Other")
             by_cat[name] = by_cat.get(name, 0) + 1
-        if t.resolved_at and t.resolved_at >= start_local:
-            k = key(t.resolved_at.astimezone(z).date())
+        done = t.done_at                     # resolved, or closed without a resolution (e.g. no reply)
+        if done and done >= start_local:
+            k = key(done.astimezone(z).date())
             if k in resolved:
                 resolved[k] += 1
-            hours.append((t.resolved_at - t.created_at).total_seconds() / 3600)
+            hours.append((done - t.created_at).total_seconds() / 3600)
             if t.sla is not None and t.sla.resolution_due_at is not None:
                 measured += 1
                 on_time += 0 if t.sla.resolution_breached else 1
@@ -132,7 +133,7 @@ def ops_summary(db: Session, p: Principal, *, start: date, end: date, tz: str,
                n(and_(live_sla, Ticket.status_code != "RESOLVED",
                       (SLATracking.resolution_breached.is_(True)) | (SLATracking.resolution_due_at < now))),
                n(Ticket.status_code == "PENDING_EMPLOYEE"), n(Ticket.status_code == "PENDING_APPROVAL"),
-               n(and_(Ticket.resolved_at >= today_start, Ticket.resolved_at < today_end)))
+               n(and_(Ticket.done_at >= today_start, Ticket.done_at < today_end)))
         .select_from(Ticket).join(Priority, Priority.id == Ticket.priority_id)
         .outerjoin(SLATracking, SLATracking.ticket_id == Ticket.id).where(scope)).one()
     live = dict(zip(["open", "new_today", "unassigned", "high", "approaching_sla", "overdue",
@@ -176,8 +177,8 @@ def ops_summary(db: Session, p: Principal, *, start: date, end: date, tz: str,
         d = t.created_at.astimezone(z).date()
         if d in created_by_day:
             created_by_day[d] += 1
-    for (ra,) in db.execute(select(Ticket.resolved_at).where(
-            scope, Ticket.resolved_at >= range_start, Ticket.resolved_at < range_end)).all():
+    for (ra,) in db.execute(select(Ticket.done_at).where(
+            scope, Ticket.done_at >= range_start, Ticket.done_at < range_end)).all():
         d = ra.astimezone(z).date()
         if d in resolved_by_day:
             resolved_by_day[d] += 1
@@ -221,14 +222,14 @@ def _today_block(db: Session, scope, tz: str, now: datetime) -> dict:
 
     raised = db.scalars(select(Ticket).where(scope, Ticket.created_at >= t0, Ticket.created_at < t1)
                         .order_by(Ticket.created_at.desc())).all()
-    resolved = db.scalars(select(Ticket).where(scope, Ticket.resolved_at >= t0, Ticket.resolved_at < t1)
-                          .order_by(Ticket.resolved_at.desc())).all()
+    resolved = db.scalars(select(Ticket).where(scope, Ticket.done_at >= t0, Ticket.done_at < t1)
+                          .order_by(Ticket.done_at.desc())).all()
     open_codes = set(db.scalars(select(TicketStatus.code).where(TicketStatus.is_open.is_(True))))
     hours = [{"hour": h, "raised": 0, "resolved": 0} for h in range(24)]
     for t in raised:
         hours[t.created_at.astimezone(z).hour]["raised"] += 1
     for t in resolved:
-        hours[t.resolved_at.astimezone(z).hour]["resolved"] += 1
+        hours[t.done_at.astimezone(z).hour]["resolved"] += 1
 
     def row(t: Ticket, at: datetime) -> dict:
         return {"number": t.number, "subject": t.subject, "priority": t.priority.code,
@@ -241,7 +242,7 @@ def _today_block(db: Session, scope, tz: str, now: datetime) -> dict:
         "raised": len(raised),
         "resolved": len(resolved),
         "raised_yesterday": cnt(Ticket.created_at >= y0, Ticket.created_at < y_now),
-        "resolved_yesterday": cnt(Ticket.resolved_at >= y0, Ticket.resolved_at < y_now),
+        "resolved_yesterday": cnt(Ticket.done_at >= y0, Ticket.done_at < y_now),
         "closed": cnt(Ticket.closed_at >= t0, Ticket.closed_at < t1),
         # of the tickets raised today:
         "raised_still_open": sum(1 for t in raised if t.status_code in open_codes and t.status_code != "RESOLVED"),
@@ -250,7 +251,7 @@ def _today_block(db: Session, scope, tz: str, now: datetime) -> dict:
         "hours": hours,
         "now_hour": local_now.hour,
         "latest_raised": [row(t, t.created_at) for t in raised[:5]],
-        "latest_resolved": [row(t, t.resolved_at) for t in resolved[:5]],
+        "latest_resolved": [row(t, t.done_at) for t in resolved[:5]],
     }
 
 
@@ -311,7 +312,7 @@ def admin_home(db: Session, p: Principal, tz: str) -> dict:
         Ticket.assignee_id.in_(ids), Ticket.status_code.in_(open_codes), Ticket.status_code != "RESOLVED")
         .group_by(Ticket.assignee_id)).all())
     resolved_by = dict(db.execute(select(Ticket.assignee_id, func.count()).where(
-        Ticket.assignee_id.in_(ids), Ticket.resolved_at >= week_start).group_by(Ticket.assignee_id)).all())
+        Ticket.assignee_id.in_(ids), Ticket.done_at >= week_start).group_by(Ticket.assignee_id)).all())
     rating_by = {a: (round(float(avg), 1), n) for a, avg, n in db.execute(
         select(Ticket.assignee_id, func.avg(SatisfactionRating.rating * 1.0), func.count())
         .join(Ticket, Ticket.id == SatisfactionRating.ticket_id)

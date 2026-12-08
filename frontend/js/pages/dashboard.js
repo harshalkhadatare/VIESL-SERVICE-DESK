@@ -81,10 +81,13 @@ async function renderEmployee(view, showSwitch) {
   async function loadTrend() {
     const d = await api.get("/dashboard/my-trend", { period });
     if (!$("#tr-chart", view)?.isConnected) return;
+    const from = d.points[0]?.date || "";    // the first day the counts include
     const T = d.totals, span = { "30d": "in the last 30 days", "6m": "in the last 6 months", "12m": "in the last 12 months" }[period];
     mount($("#tr-stats", view), html`
-      <div class="tr-stat"><span>Raised</span><b data-count="${T.raised}">${T.raised}</b><em>${span}</em></div>
-      <div class="tr-stat"><span>Resolved</span><b data-count="${T.resolved}">${T.resolved}</b><em>${span}</em></div>
+      <a class="tr-stat link" href="#/tickets?scope=mine&date_from=${from}" title="Open the tickets you raised ${span}">
+        <span>Raised ${icon("chevRight")}</span><b data-count="${T.raised}">${T.raised}</b><em>${span}</em></a>
+      <a class="tr-stat link" href="#/tickets?scope=mine&resolved_from=${from}" title="Open your tickets resolved or closed ${span}">
+        <span>Resolved ${icon("chevRight")}</span><b data-count="${T.resolved}">${T.resolved}</b><em>resolved or closed ${span}</em></a>
       <div class="tr-stat"><span>Average time to fix</span><b>${dur(T.avg_resolution_hours)}</b><em>from raising to resolved</em></div>
       <div class="tr-stat ${T.on_time_percent !== null && T.on_time_percent < 80 ? "warn" : "good"}"><span>Fixed on time</span>
         <b>${T.on_time_percent === null ? "—" : html`${T.on_time_percent}<small>%</small>`}</b><em>within the promised time</em></div>`);
@@ -113,7 +116,7 @@ async function renderEmployee(view, showSwitch) {
       ${kpi("Open tickets", s.open, "#/tickets?scope=mine&status=open")}
       ${kpi("Awaiting your reply", s.awaiting_me, "#/tickets?scope=mine&status=PENDING_EMPLOYEE", s.awaiting_me ? "warn" : "")}
       ${kpi("Being worked on", s.in_progress, "#/tickets?scope=mine&status=ASSIGNED,IN_PROGRESS,REOPENED")}
-      ${kpi("Resolved — please confirm", s.resolved, "#/tickets?scope=mine&status=RESOLVED")}`);
+      ${kpi("Fixed — please confirm", s.resolved, "#/tickets?scope=mine&status=RESOLVED")}`);
     mount($("#emp-recent", view), d.recent.length ? html`${d.recent.map((t) => html`
       <tr class="clickable" data-href="#/tickets/${t.number}"><td><span class="t-id">${t.number}</span></td>
       <td><span class="t-subject">${t.subject}</span></td><td>${statusBadge(t.status)}</td>

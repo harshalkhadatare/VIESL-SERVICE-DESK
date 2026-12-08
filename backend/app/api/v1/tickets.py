@@ -107,7 +107,7 @@ def _detail(db: Session, p: Principal, t: Ticket) -> TicketDetail:
 # ------------------------------------------------------------------ list / search
 def _filtered(db: Session, p: Principal, *, q, status, priority, category_id, group_id, assignee, scope,
               sla, date_from, date_to, tz, requester=None, starred=False, department_id=None, desk=None,
-              company=None, today=None):
+              company=None, today=None, resolved_from=None, resolved_to=None):
     stmt = (select(Ticket).join(Priority, Priority.id == Ticket.priority_id)
             .outerjoin(SLATracking, SLATracking.ticket_id == Ticket.id)
             .where(ticket_visibility_clause(p)))
@@ -173,8 +173,14 @@ def _filtered(db: Session, p: Principal, *, q, status, priority, category_id, gr
     if today in ("raised", "resolved"):
         # the dashboard's "Today" module: tickets raised today / resolved today (the user's local day)
         d0 = datetime.combine(datetime.now(z).date(), time(0), z).astimezone(timezone.utc)
-        col = Ticket.created_at if today == "raised" else Ticket.resolved_at
+        col = Ticket.created_at if today == "raised" else Ticket.done_at
         stmt = stmt.where(col >= d0, col < d0 + timedelta(days=1))
+    # resolved (or closed) between two local dates — the same "resolved" the dashboards count
+    if resolved_from:
+        stmt = stmt.where(Ticket.done_at >= datetime.combine(resolved_from, time(0), z).astimezone(timezone.utc))
+    if resolved_to:
+        stmt = stmt.where(Ticket.done_at < datetime.combine(resolved_to + timedelta(days=1), time(0), z)
+                          .astimezone(timezone.utc))
     return stmt
 
 
@@ -193,11 +199,13 @@ def list_filters(
     desk: Literal["it", "erp", "all"] | None = None,
     company: str | None = Query(None, max_length=60, description="Requester's company, or 'none' for not set"),
     today: Literal["raised", "resolved"] | None = Query(None, description="Only tickets raised / resolved today"),
+    resolved_from: date | None = Query(None, description="Resolved or closed on/after this date"),
+    resolved_to: date | None = Query(None, description="Resolved or closed on/before this date"),
 ) -> ListFilters:
     return dict(q=q, status=status, priority=priority, category_id=category_id, group_id=group_id,
                 assignee=assignee, scope=scope, sla=sla, date_from=date_from, date_to=date_to,
                 requester=requester, starred=starred, department_id=department_id, desk=desk,
-                company=company, today=today)
+                company=company, today=today, resolved_from=resolved_from, resolved_to=resolved_to)
 
 
 @router.get("", response_model=Page[TicketListItem])
