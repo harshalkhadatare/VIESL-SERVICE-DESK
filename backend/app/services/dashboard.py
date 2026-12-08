@@ -186,6 +186,7 @@ def ops_summary(db: Session, p: Principal, *, start: date, end: date, tz: str,
         "generated_at": now,
         "range": {"start": start, "end": end, "timezone": tz},
         "live": live,
+        "today": _today_block(db, scope, tz, now),
         "historical": {
             "created": total,
             "total_all_time": count(),        # every ticket ever raised (same filters, no date range)
@@ -203,6 +204,53 @@ def ops_summary(db: Session, p: Principal, *, start: date, end: date, tz: str,
         "workload": [{"user_id": i, "name": n, "open": c, "high": int(h or 0)} for i, n, c, h in workload_rows],
         "trend": [{"date": d, "created": created_by_day[d], "resolved": resolved_by_day[d]}
                   for d in created_by_day],
+    }
+
+
+def _today_block(db: Session, scope, tz: str, now: datetime) -> dict:
+    """The dashboard's "Today" module: tickets raised today and resolved today (local day, same filters),
+    compared with yesterday up to the same time, hour by hour, and the latest of each."""
+    z = ZoneInfo(tz)
+    local_now = now.astimezone(z)
+    t0, t1 = _local_day_bounds(tz, local_now.date())
+    y0 = t0 - timedelta(days=1)
+    y_now = now - timedelta(days=1)              # yesterday, up to this time of day
+
+    def cnt(*w):
+        return db.scalar(select(func.count()).select_from(Ticket).where(scope, *w)) or 0
+
+    raised = db.scalars(select(Ticket).where(scope, Ticket.created_at >= t0, Ticket.created_at < t1)
+                        .order_by(Ticket.created_at.desc())).all()
+    resolved = db.scalars(select(Ticket).where(scope, Ticket.resolved_at >= t0, Ticket.resolved_at < t1)
+                          .order_by(Ticket.resolved_at.desc())).all()
+    open_codes = set(db.scalars(select(TicketStatus.code).where(TicketStatus.is_open.is_(True))))
+    hours = [{"hour": h, "raised": 0, "resolved": 0} for h in range(24)]
+    for t in raised:
+        hours[t.created_at.astimezone(z).hour]["raised"] += 1
+    for t in resolved:
+        hours[t.resolved_at.astimezone(z).hour]["resolved"] += 1
+
+    def row(t: Ticket, at: datetime) -> dict:
+        return {"number": t.number, "subject": t.subject, "priority": t.priority.code,
+                "status": {"code": t.status.code, "name": t.status.name},
+                "requester": t.requester.full_name, "requester_code": t.requester.employee_code,
+                "assignee": t.assignee.full_name if t.assignee else None, "at": at}
+
+    return {
+        "date": local_now.date(),
+        "raised": len(raised),
+        "resolved": len(resolved),
+        "raised_yesterday": cnt(Ticket.created_at >= y0, Ticket.created_at < y_now),
+        "resolved_yesterday": cnt(Ticket.resolved_at >= y0, Ticket.resolved_at < y_now),
+        "closed": cnt(Ticket.closed_at >= t0, Ticket.closed_at < t1),
+        # of the tickets raised today:
+        "raised_still_open": sum(1 for t in raised if t.status_code in open_codes and t.status_code != "RESOLVED"),
+        "raised_unassigned": sum(1 for t in raised if t.assignee_id is None and t.status_code in open_codes),
+        "raised_solved": sum(1 for t in raised if t.status_code in ("RESOLVED", "CLOSED")),
+        "hours": hours,
+        "now_hour": local_now.hour,
+        "latest_raised": [row(t, t.created_at) for t in raised[:5]],
+        "latest_resolved": [row(t, t.resolved_at) for t in resolved[:5]],
     }
 
 

@@ -580,12 +580,9 @@ def search(db: Session, p: Principal, *, view: str, statuses: list[str] | None, 
     if has_request:
         w.append(Task.requested_due_at.isnot(None))
     if q:
-        like = f"%{q.strip()}%"
-        # the description is searched only on tasks you are part of (it's private)
-        w.append(or_(Task.title.ilike(like), Task.number.ilike(like), Task.category.ilike(like),
-                     and_(scope_clause(p), Task.description.ilike(like)),
-                     exists().where(TaskAssignee.task_id == Task.id, TaskAssignee.user_id == User.id,
-                                    or_(User.full_name.ilike(like), User.employee_code.ilike(like)))))
+        from app.services.search import clean, task_match
+        if term := clean(q):
+            w.append(task_match(p, term))   # title, number, people + description/updates/files on tasks you may open
     if assignee_id:
         w.append(member_clause(assignee_id))
     if assigner_id:

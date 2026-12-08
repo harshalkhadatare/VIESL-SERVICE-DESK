@@ -22,6 +22,7 @@ from app.schemas.tickets import (
     AssignIn, AttachmentOut, CommentIn, CommentOut, DuplicateCandidate, DuplicateCheckIn, HistoryOut, LinkIn,
     PriorityChangeIn, RatingIn, RatingOut, StatusChangeIn, TicketCreate, TicketDetail, TicketListItem, VersionIn,
 )
+from app.services import search
 from app.services import tickets as svc
 from app.services.access import (
     can_assign_ticket, can_work_ticket, get_visible_ticket, is_requester, ticket_visibility_clause,
@@ -106,7 +107,7 @@ def _detail(db: Session, p: Principal, t: Ticket) -> TicketDetail:
 # ------------------------------------------------------------------ list / search
 def _filtered(db: Session, p: Principal, *, q, status, priority, category_id, group_id, assignee, scope,
               sla, date_from, date_to, tz, requester=None, starred=False, department_id=None, desk=None,
-              company=None):
+              company=None, today=None):
     stmt = (select(Ticket).join(Priority, Priority.id == Ticket.priority_id)
             .outerjoin(SLATracking, SLATracking.ticket_id == Ticket.id)
             .where(ticket_visibility_clause(p)))
@@ -116,17 +117,9 @@ def _filtered(db: Session, p: Principal, *, q, status, priority, category_id, gr
         stmt = stmt.where(Ticket.assignee_id == p.id)
     elif scope == "queue":
         stmt = stmt.where(Ticket.support_group_id.in_(p.group_ids or {-1}))
-    if q:
-        # one box finds tickets by number, subject, or the employee who raised it (ID, name, email),
-        # the IT administrator it is assigned to, or the department
-        term = q.strip()[:100]
-        like = f"%{term}%"
-        people = select(User.id).where(or_(User.full_name.ilike(like), User.employee_code.ilike(like),
-                                           User.email.ilike(like)))
-        depts = select(Department.id).where(Department.name.ilike(like))
-        stmt = stmt.where(or_(Ticket.number.ilike(like), Ticket.subject.ilike(like),
-                              Ticket.requester_id.in_(people), Ticket.assignee_id.in_(people),
-                              Ticket.department_id.in_(depts)))
+    if q and (term := search.clean(q)):
+        # universal search: number, subject, description, messages, file names, ERP details, people, … (see services/search.py)
+        stmt = stmt.where(search.ticket_match(p, term))
     if requester:
         r = requester.strip()
         # employee ID (code) first; "id:<n>" selects by internal user id
@@ -177,6 +170,11 @@ def _filtered(db: Session, p: Principal, *, q, status, priority, category_id, gr
     if date_to:
         stmt = stmt.where(Ticket.created_at < datetime.combine(date_to + timedelta(days=1), time(0), z)
                           .astimezone(timezone.utc))
+    if today in ("raised", "resolved"):
+        # the dashboard's "Today" module: tickets raised today / resolved today (the user's local day)
+        d0 = datetime.combine(datetime.now(z).date(), time(0), z).astimezone(timezone.utc)
+        col = Ticket.created_at if today == "raised" else Ticket.resolved_at
+        stmt = stmt.where(col >= d0, col < d0 + timedelta(days=1))
     return stmt
 
 
@@ -194,11 +192,12 @@ def list_filters(
     starred: bool = False, department_id: int | None = None,
     desk: Literal["it", "erp", "all"] | None = None,
     company: str | None = Query(None, max_length=60, description="Requester's company, or 'none' for not set"),
+    today: Literal["raised", "resolved"] | None = Query(None, description="Only tickets raised / resolved today"),
 ) -> ListFilters:
     return dict(q=q, status=status, priority=priority, category_id=category_id, group_id=group_id,
                 assignee=assignee, scope=scope, sla=sla, date_from=date_from, date_to=date_to,
                 requester=requester, starred=starred, department_id=department_id, desk=desk,
-                company=company)
+                company=company, today=today)
 
 
 @router.get("", response_model=Page[TicketListItem])
@@ -211,8 +210,13 @@ def list_tickets(f: ListFilters = Depends(list_filters), page: int = Query(1, ge
     rows = db.scalars(stmt.order_by(order, Ticket.id.desc()).offset((page - 1) * page_size).limit(page_size)).all()
     now = datetime.now(timezone.utc)
     flags = flags_for(db, p.id, [t.id for t in rows])
-    return Page(items=[_list_item(t, now, flags.get(t.id), p) for t in rows], total=total, page=page,
-                page_size=page_size)
+    items = [_list_item(t, now, flags.get(t.id), p) for t in rows]
+    term = search.clean(f.get("q"))
+    if term:   # show *why* each ticket matched (only the current page — at most 100 tickets)
+        for it, t in zip(items, rows):
+            hit = search.ticket_hit(db, p, t, term)
+            it.match_where, it.match_text = hit["where"], hit["text"]
+    return Page(items=items, total=total, page=page, page_size=page_size)
 
 
 def _csv_safe(v) -> str:

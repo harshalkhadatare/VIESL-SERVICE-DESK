@@ -108,6 +108,18 @@ export function fmtDate(v, withTime = true) {
   return d.toLocaleString("en-IN", { timeZone: TZ, day: "2-digit", month: "short", year: "numeric",
     ...(withTime ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}) });
 }
+/** Search results: "Found in Description: …the <mark>words</mark>…" (the text is escaped; only <mark> is added). */
+export function matchLine(where, text, term) {
+  if (!where) return "";
+  let body = esc(text || "");
+  const t = (term || "").trim();
+  if (t && text) {
+    const re = new RegExp(esc(t).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+    body = body.replace(re, (m) => `<mark>${m}</mark>`);
+  }
+  return raw(`<span class="t-match"><b>Found in ${esc(where)}</b>${text ? `: ${body}` : ""}</span>`);
+}
+
 /** Ticket list label: "Today · 12:29", "Yesterday · 16:02" or "05 Dec 2026 · 14:10" (in the app's time zone). */
 export function dayLabel(v) {
   if (!v) return null;

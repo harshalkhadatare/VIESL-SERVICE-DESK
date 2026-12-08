@@ -208,6 +208,8 @@ async function renderOps(view) {
       <select id="f-dept" aria-label="Department"><option value="">All departments</option>${depts.map((d) => html`<option value="${d.id}" ${String(filters.department_id) === String(d.id) ? "selected" : ""}>${d.name}</option>`)}</select>
       <span class="spacer"></span><button class="btn ghost sm" id="f-refresh">${icon("refresh")} Refresh</button>
     </div></div>
+    <div class="section-label">Today <span class="pill" id="today-date"></span></div>
+    <div class="today-mod" id="today">${[1, 2, 3].map(() => html`<div class="card td-tile"><div class="skeleton" style="width:50%"></div><div class="skeleton" style="width:30%;height:34px;margin-top:10px"></div></div>`)}</div>
     <div class="section-label">Live now <span class="pill" id="live-at"></span><span class="spacer"></span>
       <span class="queue-line" id="queue-line"></span></div>
     <div class="kpis" id="live">${Array.from({ length: 6 }, () => html`<div class="kpi"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:35%;height:26px;margin-top:8px"></div></div>`)}</div>
@@ -250,6 +252,55 @@ async function renderOps(view) {
   await load(view);
   const live = watch({ tickets: true }, () => load(view, true));   // numbers update when tickets change
   return () => live.stop();
+}
+
+// ---- "Today" module: raised today vs resolved today
+function delta(now, before, upIsGood) {
+  const diff = now - before;
+  if (!diff) return html`<span class="td-delta same">Same as yesterday by this time</span>`;
+  const good = upIsGood ? diff > 0 : diff < 0;
+  return html`<span class="td-delta ${good ? "good" : "bad"}">${diff > 0 ? "▲" : "▼"} ${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than yesterday by this time</span>`;
+}
+function hourLabel(h) { return `${((h + 11) % 12) + 1}${h < 12 ? "am" : "pm"}`; }
+
+function drawToday(view, T, q) {
+  const box = $("#today", view);
+  if (!box || !T) return;
+  $("#today-date", view).textContent = new Date(`${T.date}T12:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" });
+  const busy = T.hours.filter((x) => x.raised || x.resolved).map((x) => x.hour);
+  const from = Math.min(8, ...busy), to = Math.max(20, T.now_hour, ...busy);
+  const hrs = T.hours.slice(from, to + 1);
+  const max = Math.max(1, ...hrs.map((x) => Math.max(x.raised, x.resolved)));
+  const solvedPct = T.raised ? Math.round((T.raised_solved * 100) / T.raised) : 0;
+  const list = (rows, kind) => rows.length ? html`<ul class="td-list">${rows.map((t) => html`<li><a href="#/tickets/${t.number}">
+      <span class="t-id">${t.number}</span><span class="td-subj"><b>${t.subject}</b>
+      <span>${kind === "raised" ? html`${t.requester}${t.requester_code ? html` <span class="emp-id">${t.requester_code}</span>` : ""}` : html`by ${t.assignee || "—"}`}</span></span>
+      ${prioBadge(t.priority)}<span class="td-time">${new Date(t.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", hour12: true, timeZone: state.me.timezone })}</span></a></li>`)}</ul>`
+    : html`<p class="muted small td-none">${kind === "raised" ? "No tickets raised yet today." : "Nothing resolved yet today."}</p>`;
+  mount(box, html`
+    <a class="card td-tile raised" href="${q("today=raised")}">
+      <div class="td-top"><span class="td-ic">${icon("inbox")}</span><span class="td-lbl">Tickets raised today</span><span class="kpi-go">${icon("chevRight")}</span></div>
+      <div class="td-num" data-count="${T.raised}">${fmtNum(T.raised)}</div>
+      ${delta(T.raised, T.raised_yesterday, false)}
+      <div class="td-meta"><span><b>${T.raised_still_open}</b> still open</span><span class="${T.raised_unassigned ? "warn" : ""}"><b>${T.raised_unassigned}</b> unassigned</span><span><b>${T.raised_solved}</b> already solved</span></div>
+    </a>
+    <a class="card td-tile resolved" href="${q("today=resolved")}">
+      <div class="td-top"><span class="td-ic">${icon("check")}</span><span class="td-lbl">Tickets resolved today</span><span class="kpi-go">${icon("chevRight")}</span></div>
+      <div class="td-num" data-count="${T.resolved}">${fmtNum(T.resolved)}</div>
+      ${delta(T.resolved, T.resolved_yesterday, true)}
+      <div class="td-bar" title="${T.raised_solved} of the ${T.raised} tickets raised today are solved"><i style="width:${solvedPct}%"></i></div>
+      <div class="td-meta"><span><b>${solvedPct}%</b> of today's tickets solved</span><span><b>${T.closed}</b> closed today</span></div>
+    </a>
+    <div class="card td-tile td-hours">
+      <div class="td-top"><span class="td-lbl">Hour by hour</span><span class="spacer"></span>
+        <div class="legend"><span><i style="background:var(--chart-1)"></i>Raised</span><span><i style="background:var(--chart-2)"></i>Resolved</span></div></div>
+      <div class="td-chart" role="img" aria-label="Tickets raised and resolved per hour today">${hrs.map((x) => html`
+        <div class="td-col ${x.hour === T.now_hour ? "now" : ""} ${x.hour > T.now_hour ? "later" : ""}" title="${hourLabel(x.hour)}–${hourLabel((x.hour + 1) % 24)}: ${x.raised} raised, ${x.resolved} resolved">
+          <div class="td-bars"><i class="r" style="height:${(x.raised / max) * 100}%"></i><i class="s" style="height:${(x.resolved / max) * 100}%"></i></div>
+          <span>${x.hour % 2 === 0 ? hourLabel(x.hour) : ""}</span></div>`)}</div>
+    </div>
+    <div class="card td-wide"><div class="card-head"><h2>Raised today</h2><a class="hint" href="${q("today=raised")}">View all ${fmtNum(T.raised)} →</a></div>${list(T.latest_raised, "raised")}</div>
+    <div class="card td-wide"><div class="card-head"><h2>Resolved today</h2><a class="hint" href="${q("today=resolved")}">View all ${fmtNum(T.resolved)} →</a></div>${list(T.latest_resolved, "resolved")}</div>`);
 }
 
 function isoDaysAgo(n) {
@@ -295,6 +346,7 @@ async function load(view, quiet = false) {
     ${kpi("Reopen rate", H.reopen_rate_percent === null ? "—" : html`${H.reopen_rate_percent}<small>%</small>`)}
     ${kpi("Satisfaction", H.csat_average === null ? "—" : html`${H.csat_average}<small>/ 5</small>`, null, "", `${H.csat_responses} ratings`)}`);
 
+  drawToday(view, d.today, q);
   trendChart($("#trend", view), d.trend);
   const colors = { P1: "#d92d20", P2: "#ef8a17", P3: "#2f74d6" };
   mount($("#prio", view), d.by_priority.length ? html`<div class="row" style="gap:22px;align-items:center;flex-wrap:nowrap">

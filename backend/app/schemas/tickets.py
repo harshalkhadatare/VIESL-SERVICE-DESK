@@ -147,6 +147,8 @@ class TicketListItem(BaseModel):
     updated_at: datetime
     sla_state: str | None
     resolution_due_at: datetime | None
+    match_where: str | None = None     # when searching: where the words were found (e.g. "Description", "Attachment")
+    match_text: str | None = None      # …and a short piece of text around them
 
 
 class CommentOut(ORM):

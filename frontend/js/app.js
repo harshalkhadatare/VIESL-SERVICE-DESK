@@ -1,6 +1,6 @@
 import { api, refreshSession, setSessionLostHandler } from "./api.js";
 import { state, loadMe, can, isStaff, roleLabel, resetState, catalog } from "./state.js";
-import { $, $$, html, mount, icon, brandMark, initials, toast, errorToast, openModal, busy, debounce, esc, realEmail,
+import { $, $$, html, mount, icon, brandMark, initials, toast, errorToast, openModal, busy, debounce, esc, realEmail, matchLine,
   setTimezone, showFieldErrors } from "./ui.js";
 import * as loginPage from "./pages/login.js";
 import * as dashboardPage from "./pages/dashboard.js";
@@ -131,7 +131,7 @@ function renderShell() {
           <a href="#/" data-mode-go="desk" role="tab">${icon("ticket")}<span>IT Service Desk</span></a></div>` : ""}
         <div class="search" role="search">
           ${icon("search")}
-          <input type="search" id="global-search" placeholder="${isStaff() ? "Search tickets, employee ID or name…  ( / )" : "Search tickets and articles…  ( / )"}" autocomplete="off"
+          <input type="search" id="global-search" placeholder="${isStaff() ? "Search anything — tickets, text, files, employees…  ( / )" : "Search tickets, text, files, articles…  ( / )"}" autocomplete="off"
             aria-label="Search tickets and knowledge articles">
           <div class="search-results" id="search-results" hidden></div>
         </div>
@@ -373,12 +373,14 @@ function setupSearch() {
     if (q.length < 2) return hide();
     try {
       const r = await api.get("/dashboard/search", { q });
-      const none = !r.tickets.length && !r.articles.length && !(r.people || []).length;
+      const none = !r.tickets.length && !r.articles.length && !(r.people || []).length && !(r.tasks || []).length;
       mount(box, none ? html`<div class="muted small" style="padding:12px">No matches for “${q}”.</div>` : html`
         ${(r.people || []).length ? html`<div class="group-label">Employees — all their tickets</div>${r.people.map((m) => html`
           <a href="#/tickets?scope=all&requester=${encodeURIComponent(m.employee_code)}">${icon("user")}<span style="flex:1;min-width:0">${m.name} <span class="emp-id">${m.employee_code}</span></span><span class="muted small">${m.tickets} ticket${m.tickets === 1 ? "" : "s"}</span></a>`)}` : ""}
         ${r.tickets.length ? html`<div class="group-label">Tickets</div>${r.tickets.map((t) => html`
-          <a href="#/tickets/${t.number}"><span class="t-id">${t.number}</span><span style="flex:1;min-width:0" class="t-subject">${t.subject}${t.requester ? html`<span class="t-sub2">${t.requester}${t.requester_code ? ` (${t.requester_code})` : ""}</span>` : ""}</span><span class="muted small">${t.status}</span></a>`)}` : ""}
+          <a href="#/tickets/${t.number}"><span class="t-id">${t.number}</span><span style="flex:1;min-width:0" class="t-subject">${t.subject}${t.requester ? html`<span class="t-sub2">${t.requester}${t.requester_code ? ` (${t.requester_code})` : ""}</span>` : ""}${matchLine(t.where, t.text, q)}</span><span class="muted small">${t.status}</span></a>`)}` : ""}
+        ${(r.tasks || []).length ? html`<div class="group-label">Tasks</div>${r.tasks.map((t) => html`
+          <a href="#/tasks/${t.number}"><span class="t-id">${t.number}</span><span style="flex:1;min-width:0" class="t-subject">${t.title}${matchLine(t.where, t.text, q)}</span><span class="muted small">${t.status}</span></a>`)}` : ""}
         ${r.articles.length ? html`<div class="group-label">Knowledge base</div>${r.articles.map((a) => html`
           <a href="#/kb/${a.id}">${icon("book")}<span>${a.title}</span></a>`)}` : ""}`);
       box.hidden = false;

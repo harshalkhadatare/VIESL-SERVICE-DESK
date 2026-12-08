@@ -77,32 +77,43 @@ def sla_report(start: date | None = None, end: date | None = None,
 @router.get("/search")
 def global_search(q: str = Query(min_length=2, max_length=100), p: Principal = Depends(get_principal),
                   db: Session = Depends(get_db)):
-    """Global search over tickets the user may see and published knowledge articles."""
-    from app.models import KnowledgeArticle
-    like = f"%{q.strip()}%"
+    """Universal search over the tickets (and tasks) the user may see, employees and knowledge articles.
+    Each result says where the words were found (description, message, attachment, …) with a short snippet."""
     from sqlalchemy import func, or_
 
-    from app.models import User
-    people_q = select(User.id).where(or_(User.full_name.ilike(like), User.employee_code.ilike(like),
-                                         User.email.ilike(like)))
-    tickets = db.scalars(select(Ticket).where(ticket_visibility_clause(p), or_(
-        Ticket.number.ilike(like), Ticket.subject.ilike(like), Ticket.requester_id.in_(people_q)))
-                         .order_by(Ticket.updated_at.desc()).limit(6)).all()
+    from app.models import KnowledgeArticle, User
+    from app.services import search
+    from app.services import tasks as task_svc
+    term = search.clean(q)
+    tickets = db.scalars(select(Ticket).where(ticket_visibility_clause(p), search.ticket_match(p, term))
+                         .order_by(Ticket.updated_at.desc()).limit(8)).all()
     people = []
     if p.can("ticket.work") or p.can("ticket.view_all"):
+        people_q = select(User.id).where(or_(search.like(User.full_name, term), search.like(User.employee_code, term),
+                                             search.like(User.email, term)))
         counts = db.execute(select(User.full_name, User.employee_code, func.count(Ticket.id))
                             .join(Ticket, Ticket.requester_id == User.id)
                             .where(User.id.in_(people_q), ticket_visibility_clause(p))
                             .group_by(User.id, User.full_name, User.employee_code)
                             .order_by(func.count(Ticket.id).desc()).limit(5)).all()
         people = [{"name": n, "employee_code": c, "tickets": k} for n, c, k in counts]
-    arts = db.scalars(select(KnowledgeArticle).where(KnowledgeArticle.status == "published",
-                                                     (KnowledgeArticle.title.ilike(like)) |
-                                                     (KnowledgeArticle.keywords.ilike(like))).limit(5)).all()
+    tasks = []
+    if task_svc.can_use(p):
+        from app.models.task import Task
+        rows = db.scalars(select(Task).where(Task.is_deleted.is_(False), task_svc.scope_clause(p),
+                                             search.task_match(p, term))
+                          .order_by(Task.updated_at.desc()).limit(5)).all()
+        tasks = [{"number": t.number, "title": t.title, "status": t.status.replace("_", " ").capitalize(),
+                  **search.task_hit(db, t, term)} for t in rows]
+    arts = db.scalars(select(KnowledgeArticle).where(KnowledgeArticle.status == "published", or_(
+        search.like(KnowledgeArticle.title, term), search.like(KnowledgeArticle.keywords, term),
+        search.like(KnowledgeArticle.problem, term), search.like(KnowledgeArticle.solution, term))).limit(5)).all()
     return {
         "tickets": [{"number": t.number, "subject": t.subject, "status": t.status.name,
-                     "requester": t.requester.full_name, "requester_code": t.requester.employee_code}
+                     "requester": t.requester.full_name, "requester_code": t.requester.employee_code,
+                     **search.ticket_hit(db, p, t, term)}
                     for t in tickets],
         "people": people,
+        "tasks": tasks,
         "articles": [{"id": a.id, "title": a.title} for a in arts],
     }

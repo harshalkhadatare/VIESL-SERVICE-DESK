@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { watch } from "../live.js";
 import { state, can, isStaff, catalog, supportGroups } from "../state.js";
-import { $, $$, html, mount, icon, fmtRelative, fmtDate, dayLabel, statusBadge, prioBadge, slaBadge, skeletonRows, emptyState,
+import { $, $$, html, mount, icon, fmtRelative, fmtDate, dayLabel, matchLine, statusBadge, prioBadge, slaBadge, skeletonRows, emptyState,
   errorToast, debounce, toast, initials, empId, deskBadge } from "../ui.js";
 
 const STAFF_TABS = [
@@ -22,7 +22,7 @@ const EMP_TABS = [
 ];
 const VIEWER_TABS = [["all", "All tickets", { scope: "all", status: "open" }], ["mine", "Raised by me", { scope: "mine" }]];
 const KEYS = ["q", "scope", "status", "priority", "category_id", "group_id", "assignee", "sla", "sort", "page",
-  "requester", "starred", "department_id", "desk", "company"];
+  "requester", "starred", "department_id", "desk", "company", "today"];
 const DESK_TABS = [["it", "IT tickets", "inbox"], ["erp", "ERP-IT tickets", "layers"], ["all", "All tickets", "ticket"]];
 
 export async function render(view, _p, query) {
@@ -34,7 +34,7 @@ export async function render(view, _p, query) {
   if (staff && !f.desk) f.desk = state.me.desk || "all";
   if (!staff && !can("ticket.view_all") && !can("ticket.view_department")) f.scope = "mine";
   const activeTab = () => tabs.find(([, , p]) => Object.keys(p).every((k) => String(f[k] ?? "") === String(p[k]))
-    && ["priority", "category_id", "sla", "q", "group_id", "requester", "department_id", "company"].every((k) => !f[k])
+    && ["priority", "category_id", "sla", "q", "group_id", "requester", "department_id", "company", "today"].every((k) => !f[k])
     && (p.assignee || !f.assignee) && (p.starred || !f.starred))?.[0];
 
   const canAssign = can("ticket.assign");
@@ -58,7 +58,7 @@ export async function render(view, _p, query) {
     <div class="card">
       <div class="tabs" role="tablist" id="tabs">${tabs.map(([k, l]) => html`<button role="tab" data-tab="${k}">${l}</button>`)}</div>
       <div class="toolbar">
-        <div class="search-inline ${staff ? "wide" : ""}">${icon("search")}<input type="search" id="f-q" placeholder="${staff ? "Search ticket no., subject, employee ID, name, email…" : "Ticket number or subject"}" value="${f.q || ""}" aria-label="Search tickets"></div>
+        <div class="search-inline ${staff ? "wide" : ""}">${icon("search")}<input type="search" id="f-q" placeholder="${staff ? "Search anything — ticket no., subject, description, messages, file names, employee…" : "Search ticket no., subject, description, messages, files…"}" value="${f.q || ""}" aria-label="Search tickets"></div>
         ${staff ? html`<div class="search-inline emp-filter" title="Show every ticket raised by one employee">${icon("user")}<input type="search" id="f-req" placeholder="Employee ID" value="${f.requester || ""}" aria-label="Raised by employee ID"></div>
           ` : ""}
         <button type="button" class="btn tb-toggle" id="tb-toggle" aria-expanded="false">${icon("filter")} Filters</button>
@@ -110,7 +110,7 @@ export async function render(view, _p, query) {
   // ---- reset: back to the page as it first opens (your own department, default tab, no search)
   const DEFAULTS = { ...tabs[0][2], ...(staff ? { desk: state.me.desk || "all" } : {}) };
   const activeFilters = () => ["q", "requester", "priority", "category_id", "group_id", "sla", "department_id", "company",
-    "status", "assignee", "starred", "sort"].filter((k) => (f[k] || "") !== (DEFAULTS[k] || "") && !(k === "sort" && f[k] === "updated_desc")).length;
+    "status", "assignee", "starred", "sort", "today"].filter((k) => (f[k] || "") !== (DEFAULTS[k] || "") && !(k === "sort" && f[k] === "updated_desc")).length;
   $("#f-reset", view).addEventListener("click", () => {
     for (const k of KEYS) delete f[k];
     Object.assign(f, DEFAULTS, { page: 1 });
@@ -134,7 +134,10 @@ export async function render(view, _p, query) {
       mount($("#req-chip", view), f.requester ? html`<div class="filter-chip-bar">${icon("user")}
         Showing tickets raised by <b>${r.items[0]?.requester_code?.toUpperCase() === f.requester.toUpperCase() ? r.items[0].requester : "employee"}</b>
         <span class="emp-id">${f.requester}</span> · ${r.total} ticket${r.total === 1 ? "" : "s"}
-        <button class="btn sm ghost" id="req-clear">${icon("x")} Clear</button></div>` : "");
+        <button class="btn sm ghost" id="req-clear">${icon("x")} Clear</button></div>` : f.today ? html`<div class="filter-chip-bar">${icon("calendar")}
+        Showing tickets <b>${f.today === "resolved" ? "resolved today" : "raised today"}</b> · ${r.total} ticket${r.total === 1 ? "" : "s"}
+        <button class="btn sm ghost" id="today-clear">${icon("x")} Clear</button></div>` : "");
+      $("#today-clear", view)?.addEventListener("click", () => { delete f.today; f.page = 1; load(); });
       $("#req-clear", view)?.addEventListener("click", () => { delete f.requester; $("#f-req", view).value = ""; f.page = 1; load(); });
       mount($("#rows", view), r.items.length ? html`${r.items.map((t) => html`
         <tr class="clickable ${t.is_new ? "row-new" : ""}" data-href="#/tickets/${t.number}" tabindex="0">
@@ -144,7 +147,7 @@ export async function render(view, _p, query) {
           <td class="c-subj"><span class="t-titleline"><span class="t-subject" title="${t.subject}">${t.subject}</span>${(() => {
             const d = dayLabel(t.created_at);
             return d ? html`<span class="t-when ${d.kind}" title="Raised ${d.full}">${d.text}</span>` : "";
-          })()}</span><span class="t-sub2">${deskBadge(t.desk)} ${staff ? t.category : t.ticket_type === "incident" ? "Incident" : "Service request"}${canAssign ? html` · ${fmtRelative(t.updated_at)}` : ""}</span></td>
+          })()}</span><span class="t-sub2">${deskBadge(t.desk)} ${staff ? t.category : t.ticket_type === "incident" ? "Incident" : "Service request"}${canAssign ? html` · ${fmtRelative(t.updated_at)}` : ""}</span>${matchLine(t.match_where, t.match_text, f.q)}</td>
           <td class="c-status">${statusBadge(t.status)}</td><td class="c-prio">${prioBadge(t.priority.code)}</td>
           <td class="hide-sm c-req" data-label="${staff ? "Raised by" : "Category"}">${staff ? html`<a class="req-link name-id" data-req="${t.requester_code || ""}" title="Show all tickets raised by ${t.requester}">${t.requester}${empId(t.requester_code)}</a><div class="t-sub2">${[t.department, t.requester_company].filter(Boolean).join(" · ")}</div>` : t.category}</td>
           <td class="hide-sm c-asg" data-label="Assigned to">${t.assignee ? html`<span class="name-id">${t.assignee}${empId(t.assignee_code)}</span>` : html`<span class="muted">Unassigned</span>`}</td>
