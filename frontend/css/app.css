@@ -1500,11 +1500,15 @@ aside .tk-bar { max-width: none; height: 9px; }
 
 /* =================================================================== Sky theme — whole app (IT Service Desk and Task management) */
 .shell .main {
-  background: #1b2a5c url("/static/assets/tasks-bg.jpg") center / cover fixed no-repeat;
+  /* a light blue-grey tint on top of the bright photo keeps the white page titles readable */
+  background: linear-gradient(180deg, rgba(12, 30, 68, .42), rgba(12, 30, 68, .18) 38%, rgba(12, 30, 68, .10)) center / cover fixed no-repeat,
+              #1b2a5c url("/static/assets/tasks-bg.jpg?v=2") center / cover fixed no-repeat;
   --tk-glass: rgba(18, 28, 66, .42); --tk-glass-2: rgba(255, 255, 255, .14); --tk-line: rgba(255, 255, 255, .22);
   --tk-ink: #fff; --tk-ink-2: rgba(255, 255, 255, .78);
 }
-@media (max-width: 900px) { .shell .main { background-image: url("/static/assets/tasks-bg-sm.jpg"); background-attachment: scroll; } }
+@media (max-width: 900px) { .shell .main { background-image: linear-gradient(180deg, rgba(12, 30, 68, .42), rgba(12, 30, 68, .18) 38%, rgba(12, 30, 68, .10)), url("/static/assets/tasks-bg-sm.jpg?v=2"); background-attachment: scroll; } }
+.shell .main .page-head h1, .shell .main .page-head .sub, .shell .main .crumbs, .shell .main .section-label {
+  text-shadow: 0 1px 2px rgba(8, 22, 52, .55), 0 0 14px rgba(8, 22, 52, .35); }
 .shell[data-mode="tasks"] .content { max-width: none; padding: 18px 26px 56px; }
 .shell .topbar { background: rgba(14, 22, 52, .55); border-bottom-color: var(--tk-line); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .shell .topbar .company-title, .shell .topbar .icon-btn, .shell .topbar .menu-btn { color: #fff; }
