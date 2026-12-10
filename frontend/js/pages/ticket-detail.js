@@ -69,7 +69,8 @@ export async function render(view, [number], query = {}) {
         <div style="min-width:0;flex:1">
           <div class="ticket-title"><span class="t-id" style="font-size:13.5px">${t.number}</span>${deskBadge(t.desk)}${statusBadge(t.status)}${prioBadge(t.priority)}
             ${t.is_demo ? html`<span class="pill demo">Demo data</span>` : ""}
-            <button class="ticket-star ${t.starred ? "on" : ""}" id="star-btn" aria-pressed="${t.starred}" title="Star tickets to find them quickly in the ★ Starred tab">${icon("star")} ${t.starred ? "Starred" : "Star"}</button></div>
+            <button class="ticket-star ${t.starred ? "on" : ""}" id="star-btn" aria-pressed="${t.starred}" title="Star tickets to find them quickly in the ★ Starred tab">${icon("star")} ${t.starred ? "Starred" : "Star"}</button>
+            <button class="ticket-star print" id="print-btn" title="Download this ticket as a one-page PDF to print or share">${icon("printer")} Print / PDF</button></div>
           <h1 style="margin-top:8px">${t.subject}</h1>
           <div class="meta-line"><span>${icon("user")} ${t.can_work && t.requester.employee_code ? html`<a href="#/tickets?scope=all&requester=${encodeURIComponent(t.requester.employee_code)}" title="All tickets raised by ${t.requester.full_name}">${nameId(t.requester)}</a>` : nameId(t.requester)}</span><span title="Raised on ${fmtDate(t.created_at)}">${icon("clock")} Raised ${fmtDate(t.created_at)} <span class="muted">(${fmtAgo(t.created_at)})</span></span>
             <span>${icon("layers")} ${t.category.name}${t.subcategory ? ` › ${t.subcategory.name}` : ""}</span>
@@ -339,6 +340,12 @@ export async function render(view, [number], query = {}) {
         await api.post(`/notifications/read-ticket/${encodeURIComponent(number)}`);
         unreadNotes = 0; refreshUnread(); draw(); toast("Notifications for this ticket marked as read.");
       } catch (ex) { errorToast(ex); busy(e.currentTarget, false); }
+    });
+    $("#print-btn", view)?.addEventListener("click", async (e) => {
+      const b = e.currentTarget; busy(b);
+      try { await api.download(`/tickets/${encodeURIComponent(number)}/pdf`, {}, `${number}.pdf`); toast("PDF downloaded — open it to print."); }
+      catch (ex) { errorToast(ex); }
+      finally { busy(b, false); }
     });
     $("#star-btn", view)?.addEventListener("click", async () => {
       const on = !t.starred;

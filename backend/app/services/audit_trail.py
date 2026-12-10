@@ -94,6 +94,11 @@ def ticket_comment(db: Session, t: Ticket, actor_id: int, body: str, internal: b
            creator=_requester(db, t))
 
 
+def ticket_printed(db: Session, t: Ticket, actor_id: int) -> None:
+    _write(db, kind="Ticket", number=t.number, title=t.subject, action="Printed (PDF)",
+           details="Ticket printed / saved as PDF", actor_id=actor_id, creator=_requester(db, t))
+
+
 def _local(dt) -> str | None:
     """'05 Dec 2026, 14:58' in India time."""
     return dt.astimezone(ZoneInfo(get_settings().app_timezone)).strftime("%d %b %Y, %H:%M") if dt else None

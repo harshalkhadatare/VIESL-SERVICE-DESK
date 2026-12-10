@@ -358,6 +358,25 @@ def get_ticket_full(number: str, p: Principal = Depends(get_principal), db: Sess
                       attachments=_attachments(db, p, t))
 
 
+@router.get("/{number}/pdf", tags=["Tickets"], response_class=Response,
+            responses={200: {"content": {"application/pdf": {}}}})
+def ticket_pdf(number: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """🖨 Print the ticket — one A4 page (company, employee who raised it, ticket details, description, ERP
+    details, resolution, attachments). Anyone who can open the ticket can print it; internal notes, internal
+    files and the root cause are never on the page."""
+    from app.models import User
+    from app.services import audit_trail
+    from app.services.ticket_pdf import build_ticket_pdf
+    t = get_visible_ticket(db, p, number)
+    viewer = db.get(User, p.id)
+    pdf = build_ticket_pdf(t=_detail(db, p, t), requester=t.requester, attachments=_attachments(db, p, t),
+                           viewer=viewer, tz=getattr(viewer, "timezone", None))
+    audit_trail.ticket_printed(db, t, p.id)
+    db.commit()
+    return Response(pdf, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="{t.number}.pdf"', "Cache-Control": "no-store"})
+
+
 class StarIn(BaseModel):
     starred: bool
 
