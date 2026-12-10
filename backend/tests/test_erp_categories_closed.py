@@ -17,7 +17,7 @@ def test_delete_documents_and_create_new_bin(client):
     assert d["name"] == "Delete Documents" and d["desk"] == "erp"
     assert sorted(s["name"] for s in d["subcategories"]) == sorted([
         "Purchase Requisition / Indent / PR", "Purchase Order / PO", "Gate Entry", "GRN", "DC", "DC GRN",
-        "Consumption / Issue Slip"])
+        "Consumption / Issue Slip", "Log Sheet / Log Book", "Expense Booking", "Bank Related", "JV"])
     bins = [s["name"] for s in cats["BIN_CODE"]["subcategories"]]
     assert "Create New Bin" in bins and "New Bin" not in bins
 

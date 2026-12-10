@@ -120,7 +120,7 @@ function renderShell() {
         ${can("audit.view") ? navLink("/admin/audit", "audit", "shield", "Audit log") : ""}
         <button type="button" class="side-theme" id="side-theme">${icon("palette")}<span>Colours & dark mode</span></button>
       </nav>
-      <div class="sidebar-foot sidebar-copy">© 2026 Service Desk.<br>All rights reserved.</div>
+      <div class="sidebar-foot sidebar-copy"><span class="made-by">Designed and Developed by VIESL IT team.</span>© 2026 Service Desk.<br>All rights reserved.</div>
     </aside>
     <div class="main">
       <header class="topbar">

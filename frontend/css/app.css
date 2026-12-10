@@ -2294,3 +2294,4 @@ html[data-mode="dark"] .hs-tile.amber .hs-num { color: #fcd34d; } html[data-mode
 .today-mod.compact a.td-tile:hover .kpi-go { opacity: 1; transform: translateX(2px); }
 @media (max-width: 1100px) { .today-mod.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .today-mod.compact { grid-template-columns: minmax(0, 1fr); gap: 12px; } .today-mod.compact .td-num { font-size: 24px; } }
+.sidebar-copy .made-by { display: block; margin-bottom: 6px; font-weight: 600; color: rgba(255, 255, 255, .78); letter-spacing: .01em; }

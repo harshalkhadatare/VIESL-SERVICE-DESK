@@ -147,7 +147,7 @@ CATEGORIES = [
      ["Create New Bin", "Bin Issue"]),
     ("DELETE_DOC", "Delete Documents", "service_request", "ERP", False, False, False,
      ["Purchase Requisition / Indent / PR", "Purchase Order / PO", "Gate Entry", "GRN", "DC", "DC GRN",
-      "Consumption / Issue Slip"]),
+      "Consumption / Issue Slip", "Log Sheet / Log Book", "Expense Booking", "Bank Related", "JV"]),
     # handled by ERP-IT (moved from IT)
     ("ACCESS", "User Account and Access Request", "service_request", "ERP", False, True, False,
      ["New ERP role", "Shared folder access", "Application access", "Remove access"]),
