@@ -57,3 +57,42 @@ def test_very_long_ticket_still_one_page(client):
         db.commit()
     pages, text = _pdf(client, t["number"])
     assert pages == 1 and "shortened" in text
+
+
+def test_long_unbroken_text_wraps_inside_its_cell():
+    from reportlab.pdfbase import pdfmetrics
+
+    from app.services.ticket_pdf import _register_fonts, wrap
+    _register_fonts()
+    width = 120
+    for text in ("asst.manager_purchase@visioninfraindia.com", "GRNSR2627002273PAVG12627001433SOPAV2627000220",
+                 "Rental_Invoice_INV-PUN-2026-04417_final_copy_signed.pdf", "short words only here"):
+        lines = wrap(text, width, "DV", 8.6)
+        assert all(pdfmetrics.stringWidth(ln, "DV", 8.6) <= width for ln in lines), lines
+        assert "".join(lines).replace(" ", "") == text.replace(" ", "")      # nothing lost
+    assert wrap("asst.manager_purchase@visioninfraindia.com", width, "DV", 8.6)[0].endswith(("_", ".", "@"))
+
+
+def test_form_never_runs_into_the_signature_lines(client):
+    """Whatever the length, the body ends above the signature lines."""
+    from types import SimpleNamespace as NS
+
+    from app.services import ticket_pdf as tp
+    seen = {}
+    real = tp._Form.rows
+
+    def spy(self, y, rows, cols=2):
+        y2 = real(self, y, rows, cols)
+        if self.draw:
+            seen["last"] = y2
+        return y2
+    tp._Form.rows = spy
+    try:
+        for n_lines in (3, 20, 38):
+            desc = "\n".join("Please delete GRN GRNSR2627002273 and gate entry PAVG12627001433 — duplicate entry." for _ in range(n_lines))
+            t = make_ticket(client, subject="Delete GRN / gate entry", description=desc[:7900])
+            r = client.get(f"/api/v1/tickets/{t['number']}/pdf", headers=auth("employee"))
+            assert r.status_code == 200
+            assert seen["last"] >= tp.BOTTOM - 0.5, (n_lines, seen["last"])
+    finally:
+        tp._Form.rows = real

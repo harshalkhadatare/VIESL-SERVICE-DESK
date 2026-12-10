@@ -18,7 +18,7 @@ from zoneinfo import ZoneInfo
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import mm
-from reportlab.lib.utils import ImageReader, simpleSplit
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
@@ -70,6 +70,35 @@ def _cut(text: str | None, chars: int, lines: int) -> str:
     return out if out == text else out.rstrip() + " … (shortened — full text in the IT Service Desk)"
 
 
+def wrap(text: str | None, width: float, font: str, size: float) -> list[str]:
+    """Wrap text to fit a cell. Long unbroken words (emails, reference numbers, file names) are split
+    across lines too — preferably after . _ - / @ — so nothing ever spills into the next cell."""
+    out: list[str] = []
+    fits = lambda s: pdfmetrics.stringWidth(s, font, size) <= width   # noqa: E731
+    for block in (text or "—").split("\n"):
+        line = ""
+        for word in block.split(" "):
+            cand = f"{line} {word}" if line else word
+            if fits(cand):
+                line = cand
+                continue
+            if line:
+                out.append(line)
+                line = ""
+            while not fits(word):                     # one word wider than the cell: break it
+                cut = 1
+                while cut < len(word) and fits(word[:cut + 1]):
+                    cut += 1
+                soft = max((word.rfind(ch, 0, cut) for ch in "._-/@"), default=-1)
+                if soft >= cut // 2:                  # break just after a separator when one is near
+                    cut = soft + 1
+                out.append(word[:cut])
+                word = word[cut:]
+            line = word
+        out.append(line)
+    return out or [""]
+
+
 class _Form:
     """Draws (or, with draw=False, only measures) the bordered grid at a given type size."""
 
@@ -78,10 +107,7 @@ class _Form:
         self.fs, self.lead, self.lfs = 8.6 * scale, 11.5 * scale, 7.8 * scale
 
     def lines(self, text: str, width: float, font: str = "DV", size: float | None = None):
-        out = []
-        for block in (text or "—").split("\n"):
-            out += simpleSplit(block, font, size or self.fs, width) or [""]
-        return out
+        return wrap(text, width, font, size or self.fs)
 
     def band(self, y, title):
         if self.draw:
@@ -160,14 +186,16 @@ def build_ticket_pdf(*, t, requester, attachments, viewer, tz: str | None) -> by
     if len(files) > MAX_FILES:
         att.append(("More", f"+ {len(files) - MAX_FILES} more file(s) — see the ticket in the IT Service Desk"))
 
-    sections = [("Employee details (raised by)", employee, 2), ("Ticket details", details, 2),
-                ("Subject", [("Title", _cut(t.subject, 300, 3))], 1),
-                ("Description", [("Details", _cut(t.description, 1600, 16))], 1)]
-    if erp:
-        sections.append(("ERP details", erp, 2))
-    if t.resolution_notes:
-        sections.append(("Resolution", [("Action taken", _cut(t.resolution_notes, 700, 6))], 1))
-    sections.append(("Attachments", att, 1))
+    def make_sections(desc_chars: int, desc_lines: int, res_lines: int):
+        out = [("Employee details (raised by)", employee, 2), ("Ticket details", details, 2),
+               ("Subject", [("Title", _cut(t.subject, 300, 3))], 1),
+               ("Description", [("Details", _cut(t.description, desc_chars, desc_lines))], 1)]
+        if erp:
+            out.append(("ERP details", erp, 2))
+        if t.resolution_notes:
+            out.append(("Resolution", [("Action taken", _cut(t.resolution_notes, res_lines * 120, res_lines))], 1))
+        out.append(("Attachments", att, 1))
+        return out
 
     def body(c, scale, draw) -> float:
         f = _Form(c, scale, draw)
@@ -177,11 +205,19 @@ def build_ticket_pdf(*, t, requester, attachments, viewer, tz: str | None) -> by
             y = f.rows(y, rows, cols)
         return y
 
-    # find the largest type size (100 % down to 72 %) at which everything fits on the page
+    # The form grows with the text (every cell wraps and gets taller). To keep it on one page: show as much
+    # of the description as fits, then use a slightly smaller type (down to 72 %) before shortening more.
     probe = canvas.Canvas(io.BytesIO(), pagesize=A4)
-    scale = 1.0
-    while scale > 0.72 and body(probe, scale, False) < BOTTOM:
-        scale -= 0.04
+    for desc_chars, desc_lines, res_lines in ((3200, 34, 10), (2200, 24, 8), (1500, 16, 6), (900, 10, 4), (500, 6, 3)):
+        sections = make_sections(desc_chars, desc_lines, res_lines)
+        scale = 1.0
+        while scale > 0.8 and body(probe, scale, False) < BOTTOM:
+            scale -= 0.04
+        if body(probe, scale, False) >= BOTTOM:
+            break
+        if desc_lines == 6:                        # last resort: smallest type
+            while scale > 0.72 and body(probe, scale, False) < BOTTOM:
+                scale -= 0.04
 
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=A4)
