@@ -128,8 +128,8 @@ GROUPS = [("SD", "Service Desk", "manual"), ("ERP", "ERP Application Support", "
           ("SEC", "Information Security", "manual")]
 # code, name, type, group, erp, approval, protected, subcategories
 # Categories handled by the ERP-IT department; every other category belongs to IT (hardware, network, email…)
-ERP_DESK = {"ERP_APP", "ERP_DATA", "ERP_REPORT", "ERP_BACKDATE", "BIN_CODE", "ACCESS", "DB_INTEG", "ENHANCE",
-            "ERP_OTHER"}
+ERP_DESK = {"ERP_APP", "ERP_DATA", "ERP_REPORT", "ERP_BACKDATE", "BIN_CODE", "DELETE_DOC", "ACCESS", "DB_INTEG",
+            "ENHANCE", "ERP_OTHER"}
 # Where "Other — type your own" tickets go, per IT department (hidden from the category list itself)
 OTHER_CODES = {"it": "OTHER", "erp": "ERP_OTHER", "both": "OTHER"}
 
@@ -144,7 +144,10 @@ CATEGORIES = [
     ("ERP_BACKDATE", "ERP Back Date Lock Open", "service_request", "ERP", False, False, False,
      ["Pending work"]),
     ("BIN_CODE", "Bin Code Request", "service_request", "ERP", False, False, False,
-     ["New Bin", "Bin Issue"]),
+     ["Create New Bin", "Bin Issue"]),
+    ("DELETE_DOC", "Delete Documents", "service_request", "ERP", False, False, False,
+     ["Purchase Requisition / Indent / PR", "Purchase Order / PO", "Gate Entry", "GRN", "DC", "DC GRN",
+      "Consumption / Issue Slip"]),
     # handled by ERP-IT (moved from IT)
     ("ACCESS", "User Account and Access Request", "service_request", "ERP", False, True, False,
      ["New ERP role", "Shared folder access", "Application access", "Remove access"]),
@@ -227,6 +230,16 @@ def _give_task_roles(db: Session) -> None:
     db.flush()
 
 
+def _rename_subcategory(db: Session, cat_code: str, old: str, new: str) -> None:
+    """Rename a subcategory in place, so tickets that already use it keep it (under its new name)."""
+    rows = db.execute(select(Subcategory).join(Category, Category.id == Subcategory.category_id)
+                      .where(Category.code == cat_code, Subcategory.name.in_([old, new]))).scalars().all()
+    have = {s.name: s for s in rows}
+    if old in have and new not in have:
+        have[old].name = new
+        db.flush()
+
+
 def _remove_stray_subcategory(db: Session, cat_code: str, name: str) -> None:
     """Clean-up: 'Pending Work' was once added to ERP Application Issue by mistake (it belongs to
     'ERP Back Date Lock Open'). Removed only if no ticket uses it."""
@@ -288,6 +301,7 @@ def seed_reference(db: Session) -> None:
     groups = {}
     for code, name, strat in GROUPS:
         groups[code], _ = _get_or_create(db, SupportGroup, {"code": code}, name=name, assignment_strategy=strat)
+    _rename_subcategory(db, "BIN_CODE", "New Bin", "Create New Bin")    # before the list below re-adds it
     for i, (code, name, ttype, g, erp, appr, prot, subs) in enumerate(CATEGORIES):
         cat, _ = _get_or_create(db, Category, {"code": code}, name=name, default_ticket_type=ttype,
                                 default_group_id=groups[g].id, uses_erp_fields=erp, requires_approval=appr,

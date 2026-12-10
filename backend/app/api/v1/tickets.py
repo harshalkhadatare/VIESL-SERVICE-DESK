@@ -95,8 +95,10 @@ def _detail(db: Session, p: Principal, t: Ticket) -> TicketDetail:
         erp=t.erp, sla=snap if (staff or p.can("ticket.view_all")) else None,   # SLA is for IT only
         rating=RatingOut.model_validate(rating) if rating else None,
         relations=svc.get_relations(db, p, t),
-        can_work=staff, can_assign=can_assign_ticket(p, t),
-        can_set_priority=p.can("ticket.set_priority") and (can_assign_ticket(p, t) or p.can("ticket.manage_all")),
+        # a closed / cancelled ticket can no longer be assigned or re-prioritised: no Assign / Priority buttons
+        can_work=staff, can_assign=can_assign_ticket(p, t) and t.status_code not in svc.FINAL_STATUSES,
+        can_set_priority=(t.status_code not in svc.FINAL_STATUSES and p.can("ticket.set_priority")
+                          and (can_assign_ticket(p, t) or p.can("ticket.manage_all"))),
         can_comment_internal=p.can("ticket.comment_internal") and _sees_internal(p, t),   # IT administrators only
         can_rate=is_requester(p, t) and t.status_code in ("RESOLVED", "CLOSED") and rating is None,
         can_delete=can_delete_ticket(p, t),

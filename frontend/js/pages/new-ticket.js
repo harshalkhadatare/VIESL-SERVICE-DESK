@@ -3,6 +3,11 @@ import { state, catalog } from "../state.js";
 import { $, $$, html, mount, icon, debounce, busy, toast, errorToast, showFieldErrors, prioBadge, fileSize, empId } from "../ui.js";
 import { readClipboardFiles, onPasteFiles } from "../paste.js";
 
+// Text put into the description when this subcategory is picked ("<category code>|<subcategory name, lower case>")
+const SUB_TEMPLATES = {
+  "BIN_CODE|create new bin": "Location Description - \nLocation Code - \nBin Code/ Asset Code - ",
+};
+
 const IS_MD = () => !!state.me?.roles?.includes("top_management");   // the Managing Director's tickets are private
 const ALLOWED = ".png,.jpg,.jpeg,.gif,.webp,.bmp,.tif,.tiff,.heic,.heif,.pdf,.xlsx,.xls,.csv,.docx,.doc,.pptx,.ppt";
 
@@ -175,6 +180,28 @@ export async function render(view, _params = [], query = {}) {
   wireChoices("#urgency", (v) => { urgency = v; });
 
 
+  // ---- description templates for some subcategories (filled in when the description is still empty)
+  const subTemplate = () => {
+    const c = cat.categories.find((x) => String(x.id) === form.category_id.value);
+    const s = c?.subcategories.find((x) => String(x.id) === form.subcategory_id.value);
+    return (c && s && SUB_TEMPLATES[`${c.code}|${s.name.trim().toLowerCase()}`]) || "";
+  };
+  let lastTemplate = "";
+  const applyTemplate = () => {
+    const t = subTemplate(), cur = form.description.value;
+    if (!cur.trim() || cur === lastTemplate) {          // never overwrite what the user typed
+      form.description.value = t;
+      $("#desc-count", view).textContent = t.length;
+      if (t) {   // cursor at the end of the first line, ready to type
+        const end = t.indexOf("\n") > 0 ? t.indexOf("\n") : t.length;
+        form.description.focus(); form.description.setSelectionRange(end, end);
+      }
+    }
+    lastTemplate = t;
+  };
+  form.subcategory_id.addEventListener("change", applyTemplate);
+  form.category_id.addEventListener("change", applyTemplate);
+
   form.description.addEventListener("input", () => { $("#desc-count", view).textContent = form.description.value.length; });
 
   const checkDupes = debounce(async () => {
@@ -245,6 +272,8 @@ export async function render(view, _params = [], query = {}) {
     if (IS_MD() && !v.assign_to_id) errs.assign_to_id = "Choose the IT administrator who should handle this ticket.";
     if ((v.subject || "").trim().length < 5) errs.subject = "Subject must be at least 5 characters.";
     if ((v.description || "").trim().length < 10) errs.description = "Please describe the issue (at least 10 characters).";
+    else if (lastTemplate && v.description.replace(/\s+/g, " ").trim() === lastTemplate.replace(/\s+/g, " ").trim())
+      errs.description = "Fill in the details after each “-” (e.g. the location and bin code).";
     if (v.related_ticket_number && !/^[A-Za-z]{2,5}-\d{2,4}-\d{6}$/.test(v.related_ticket_number.trim())) errs.related_ticket_number = "Use a ticket number like IT-26-000123 or ERP-26-000045.";
     if (Object.keys(errs).length) return showFieldErrors(form, errs);
     showFieldErrors(form, {});
