@@ -55,7 +55,7 @@ async function check() {
   try {
     const list = [...watchers];
     const r = await api.get("/live", query(list));
-    unreadHandler?.(r.unread);
+    unreadHandler?.(r.unread, r.chats);
     for (const w of list) {
       const stamp = stampFor(w, r);
       if (w.last === null) { w.last = stamp; continue; }

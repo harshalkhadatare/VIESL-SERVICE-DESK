@@ -67,7 +67,9 @@ def live(ticket: str | None = Query(None, max_length=40), task: str | None = Que
     total, task_n = db.execute(
         select(func.count(), func.sum(case((Notification.task_id.isnot(None), 1), else_=0)))
         .where(Notification.user_id == p.id, Notification.is_read.is_(False))).one()
-    out = {"unread": {"desk": int(total or 0) - int(task_n or 0), "tasks": int(task_n or 0)}}
+    from app.api.v1.chats import unread_chats
+    out = {"unread": {"desk": int(total or 0) - int(task_n or 0), "tasks": int(task_n or 0)},
+           "chats": unread_chats(db, p.id)}       # red number on the 💬 chat icon
     if ticket:
         out["ticket"] = _ticket_stamp(db, p, ticket)
     if task and p.can("task.use"):

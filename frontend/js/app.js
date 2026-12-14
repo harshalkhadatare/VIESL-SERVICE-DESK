@@ -14,7 +14,8 @@ import * as adminPage from "./pages/admin.js";
 import * as annPage from "./pages/announcements.js";
 import * as slaPage from "./pages/sla.js";
 import * as tasksPage from "./pages/tasks.js";
-import { setupThemeMenu } from "./theme.js";
+import { openThemeMenu } from "./theme.js";
+import { setupChat, setChatCount, chatIcon } from "./chat.js";
 
 import { brand, loadBrand } from "./brand.js";
 import { startLive, stopLive, onUnread } from "./live.js";
@@ -139,7 +140,8 @@ function renderShell() {
           <button class="icon-btn search-btn" id="search-btn" aria-label="Search" title="Search">${icon("search")}</button>
           <a class="icon-btn" href="#/notifications" id="bell-link" aria-label="Notifications" title="Notifications">${icon("bell")}
             <span class="dot-count" id="bell-count" hidden></span></a>
-          <button class="icon-btn theme-btn" id="theme-btn" aria-label="Colour theme and dark mode" title="Colour theme & dark mode" aria-haspopup="dialog" aria-expanded="false">${icon("palette")}</button>
+          <button class="icon-btn chat-btn" id="chat-btn" aria-label="Chats" title="Chats — ticket conversations" aria-haspopup="dialog" aria-expanded="false">${chatIcon()}
+            <span class="dot-count" id="chat-count" hidden></span></button>
           <button class="user-chip" id="user-btn" aria-haspopup="menu" aria-expanded="false">
             <span class="avatar">${initials(me.full_name)}</span>
             <span class="who"><b>${me.full_name}</b><span>${roleLabel()}${me.employee_code ? ` · ${me.employee_code}` : ""}</span></span>
@@ -181,14 +183,14 @@ function renderShell() {
   $$(".bn-more").forEach((b) => b.addEventListener("click", () => $("#shell").classList.toggle("nav-open")));
   $$("[data-mode-go]").forEach((a) => a.addEventListener("click", () => { try { localStorage.setItem("sd-area", a.dataset.modeGo); } catch { /* */ } }));
   $("#nav-scrim").addEventListener("click", () => $("#shell").classList.remove("nav-open"));
-  $$("#side-theme, [data-theme-open]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); $("#shell").classList.remove("nav-open"); setTimeout(() => $("#theme-btn").click(), 50); }));
+  $$("#side-theme, [data-theme-open]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); $("#shell").classList.remove("nav-open"); setTimeout(() => openThemeMenu($("#user-btn")), 50); }));
   $("#search-btn").addEventListener("click", () => {
     const open = $("#shell").classList.toggle("search-open");
     if (open) setTimeout(() => $("#global-search")?.focus(), 30);
   });
   $(".sidebar").addEventListener("click", (e) => { if (e.target.closest("a")) $("#shell").classList.remove("nav-open"); });
   setupUserMenu();
-  setupThemeMenu($("#theme-btn"));
+  setupChat($("#chat-btn"));
   annPage.loadBanner();
   clearInterval(annTimer);
   annTimer = setInterval(() => { if (!document.hidden && $("#ann-bar")) annPage.loadBanner(); }, 300000);
@@ -223,6 +225,7 @@ function setupUserMenu() {
     mount(menu, html`<div class="meta"><b style="color:var(--text)">${me.full_name}</b><br>${realEmail(me.email) || `Employee ID ${me.employee_code}`}<br>
         ${me.department || ""}${me.location ? html` · ${me.location}` : ""}</div><hr>
       ${pwa.isStandalone() ? "" : html`<button role="menuitem" data-act="app">${icon("phone")} Get the phone app</button>`}
+      <button role="menuitem" data-act="theme">${icon("palette")} Colours & dark mode</button>
       <button role="menuitem" data-act="notif">${icon("bell")} Phone notifications</button>
       <button role="menuitem" data-act="pw">${icon("key")} Change password</button>
       <button role="menuitem" data-act="out">${icon("logout")} Sign out</button>`);
@@ -235,6 +238,7 @@ function setupUserMenu() {
       if (act === "pw") changePassword();
       if (act === "app") appModal();
       if (act === "notif") notifModal();
+      if (act === "theme") setTimeout(() => openThemeMenu(btn), 0);
     });
   });
   document.addEventListener("click", (e) => { if (menu && !menu.contains(e.target)) close(); });
@@ -417,7 +421,8 @@ export async function refreshUnread() {
   catch { /* ignore */ }
 }
 // The bell is fed by the live-update check (every 10–30 s, see live.js) — no separate polling.
-onUnread((u) => {
+onUnread((u, chats) => {
+  setChatCount(chats);
   const area = notifArea();
   showUnread(area === "tasks" ? u.tasks : area === "desk" ? u.desk : u.desk + u.tasks);
 });

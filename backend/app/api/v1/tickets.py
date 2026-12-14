@@ -352,6 +352,8 @@ def get_ticket_full(number: str, p: Principal = Depends(get_principal), db: Sess
     """Everything the ticket page needs in ONE request (instead of four)."""
     t = get_visible_ticket(db, p, number)
     flag = mark_viewed(db, p.id, t.id)
+    from app.api.v1.chats import mark_chat_read
+    mark_chat_read(db, p.id, t.id)            # seeing the conversation here clears its 💬 chat badge too
     d = _detail(db, p, t)
     d.starred = flag.starred
     return TicketFull(ticket=d, comments=_comments(db, p, t), history=_history(db, p, t),
@@ -429,6 +431,8 @@ def add_comment(number: str, data: CommentIn, p: Principal = Depends(get_princip
                 db: Session = Depends(get_db)):
     c = svc.add_comment(db, p, number, data)
     db.commit()
+    from app.api.v1.chats import mark_chat_read
+    mark_chat_read(db, p.id, c.ticket_id)          # replying means you've read the conversation
     return c
 
 
