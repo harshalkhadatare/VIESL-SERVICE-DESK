@@ -86,7 +86,9 @@ def test_images_pdf_and_office_files_allowed(client):
 
 def test_export_requires_admin_and_neutralises_formulas(client):
     make_ticket(client, code="QUERY", subject="=HYPERLINK(\"http://evil\",\"x\") test")
-    assert client.get(f"{API}/export.csv", headers=auth("employee")).status_code == 403
+    mine = client.get(f"{API}/export.csv", headers=auth("employee"))      # employees: own tickets only
+    assert mine.status_code == 200 and "HYPERLINK" in mine.text
+    assert all(line.split(",")[0] in ("", "Ticket") or line.count(",") > 3 for line in mine.text.splitlines()[:1])
     r = client.get(f"{API}/export.csv", headers=auth("admin"))
     assert r.status_code == 200
     assert "'=HYPERLINK" in r.text and ',=HYPERLINK' not in r.text

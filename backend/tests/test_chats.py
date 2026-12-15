@@ -74,3 +74,28 @@ def test_opening_the_ticket_page_clears_the_chat_badge(client):
     assert next(x for x in _chats(client)["items"] if x["number"] == n)["unread"] == 1
     client.get(f"/api/v1/tickets/{n}/full", headers=auth("employee"))
     assert next(x for x in _chats(client)["items"] if x["number"] == n)["unread"] == 0
+
+
+PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
+       b"\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82")
+
+
+def test_files_show_in_the_chat_like_whatsapp(client):
+    t = make_ticket(client, subject="Screen flickers")
+    n = t["number"]
+    client.post(f"/api/v1/tickets/{n}/comments", headers=auth("admin"), json={"body": "Send a photo please"})
+    r = client.post(f"/api/v1/tickets/{n}/attachments", headers=auth("employee"), files={"file": ("screen.png", PNG, "image/png")})
+    assert r.status_code == 201
+    client.post(f"/api/v1/tickets/{n}/attachments", headers=auth("employee"),
+                files={"file": ("report.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")})
+    th = client.get(f"{C}/{n}", headers=auth("employee")).json()
+    kinds = [(m["file"] or {}).get("kind") for m in th["messages"]]
+    assert kinds == [None, "image", "pdf"]                          # in time order, after the message
+    assert th["messages"][1]["mine"] is True and th["messages"][1]["file"]["name"] == "screen.png"
+    row = next(x for x in _chats(client)["items"] if x["number"] == n)
+    assert row["last"]["file"] == "pdf" and row["last"]["body"] == "report.pdf" and row["last"]["mine"] is True
+    # an internal file never shows to the employee
+    client.post(f"/api/v1/tickets/{n}/attachments", headers=auth("admin"), data={"is_internal": "true"},
+                files={"file": ("secret_quote.png", PNG, "image/png")})
+    assert all((m["file"] or {}).get("name") != "secret_quote.png"
+               for m in client.get(f"{C}/{n}", headers=auth("employee")).json()["messages"])

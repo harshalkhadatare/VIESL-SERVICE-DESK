@@ -238,8 +238,9 @@ def _csv_safe(v) -> str:
 
 
 @router.get("/export.csv")
-def export_csv(f: ListFilters = Depends(list_filters), p: Principal = Depends(require("report.export")),
+def export_csv(f: ListFilters = Depends(list_filters), p: Principal = Depends(get_principal),
                db: Session = Depends(get_db)):
+    f = _own_only_unless_reports(p, f)
     stmt = _filtered(db, p, tz=p.user.timezone, **f).order_by(Ticket.created_at.desc()).limit(10000)
     from app.services.access import sees_internal
     internal = sees_internal(p)   # root cause is an internal field: IT administrators only
@@ -272,13 +273,24 @@ def export_csv(f: ListFilters = Depends(list_filters), p: Principal = Depends(re
 
 
 _FILTER_LABELS = {"desk": "IT team", "q": "Search", "status": "Status", "priority": "Priority", "assignee": "Assignee",
-                  "requester": "Employee ID", "company": "Company", "sla": "SLA", "date_from": "From", "date_to": "To"}
+                  "requester": "Employee ID", "company": "Company", "sla": "SLA",
+                  "date_from": "Raised from", "date_to": "Raised to",
+                  "resolved_from": "Resolved from", "resolved_to": "Resolved to"}
+
+
+def _own_only_unless_reports(p: Principal, f: dict) -> dict:
+    """Everyone may download an Excel of their OWN tickets; people with 'Export reports' get any ticket they can see."""
+    if not p.can("report.export"):
+        f = {**f, "scope": "mine", "requester": None}
+    return f
 
 
 @router.get("/export.xlsx")
 def export_xlsx(f: ListFilters = Depends(list_filters), sort: str = "created_desc",
-                p: Principal = Depends(require("report.export")), db: Session = Depends(get_db)):
-    """Formatted Excel workbook of the tickets matching the current list filters (max 10 000 rows)."""
+                p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """Formatted Excel workbook of the tickets matching the current list filters and dates (max 10 000 rows).
+    Everyone can download their own tickets; 'Export reports' gives every ticket you can see."""
+    f = _own_only_unless_reports(p, f)
     from app.core.config import get_settings
     from sqlalchemy import true
 
@@ -288,6 +300,8 @@ def export_xlsx(f: ListFilters = Depends(list_filters), sort: str = "created_des
     rows = db.scalars(_filtered(db, p, tz=p.user.timezone, **f).order_by(order, Ticket.id.desc()).limit(10000)).all()
     desk = f.get("desk")
     title = {"it": "IT tickets", "erp": "ERP-IT tickets"}.get(desk, "All tickets")
+    if f.get("scope") == "mine":
+        title = "My tickets"
     shown = []
     for k, label in _FILTER_LABELS.items():
         v = f.get(k)
@@ -530,6 +544,11 @@ async def upload_attachment(number: str, file: UploadFile | None = File(None), i
         from app.services.notifications import notify
         notify(db, t.requester_id, "comment_added", f"{p.user.full_name} added a file to {t.number}",
                f"File: {meta['original_name']}", t)
+    elif not staff and is_requester(p, t):                     # the employee sent a file: like a chat message
+        from app.services.notifications import notify
+        for uid in dict.fromkeys(u for u in [t.assignee_id, *svc.desk_staff_ids(db, t.desk)] if u and u != p.id):
+            notify(db, uid, "comment_added", f"{p.user.full_name} sent a file on {t.number}",
+                   f"File: {meta['original_name']}", t)
     db.commit()
     db.refresh(a)
     return a

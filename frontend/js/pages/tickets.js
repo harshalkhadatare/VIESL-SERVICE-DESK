@@ -1,5 +1,6 @@
 import { api } from "../api.js";
 import { watch } from "../live.js";
+import { exportDialog } from "../export-dialog.js";
 import { state, can, isStaff, catalog, supportGroups } from "../state.js";
 import { $, $$, html, mount, icon, fmtRelative, fmtDate, dayLabel, matchLine, statusBadge, prioBadge, slaBadge, skeletonRows, emptyState,
   errorToast, debounce, toast, initials, empId, deskBadge } from "../ui.js";
@@ -50,7 +51,7 @@ export async function render(view, _p, query) {
       <div><h1>${staff || can("ticket.view_all") ? "Tickets" : "My tickets"}</h1>
         <div class="sub">${canAssign ? "Search by employee ID or name, click a requester to see all their tickets, ★ to star, ⋮ to assign. Green rows are new tickets you haven't opened yet." : "Track the status of everything you have raised. Click ★ to star a ticket."}</div></div>
       <div class="row">
-        ${can("report.export") ? html`<button class="btn" id="exp" title="Download the tickets shown (all pages) as a formatted Excel file">${icon("download")} Export to Excel</button>` : ""}
+        <button class="btn" id="exp" title="Download tickets as an Excel file — choose the dates">${icon("download")} ${can("report.export") ? "Export to Excel" : "Download my tickets"}</button>
         <a class="btn primary" href="#/tickets/new">${icon("plus")} Raise a ticket</a></div>
     </div>
     ${staff ? html`<div class="desk-switch" role="tablist" aria-label="IT department" id="desk-switch">
@@ -211,10 +212,8 @@ export async function render(view, _p, query) {
     }
   };
   view.addEventListener("click", onRowAction, true);
-  $("#exp", view)?.addEventListener("click", async () => {
-    const btn = $("#exp", view); btn.disabled = true;
-    try { await api.download("/tickets/export.xlsx", Object.fromEntries(KEYS.filter((k) => k !== "page").map((k) => [k, f[k]])), "tickets.xlsx"); toast("Excel file downloaded."); }
-    catch (e) { errorToast(e); } finally { btn.disabled = false; }
+  $("#exp", view)?.addEventListener("click", () => {
+    exportDialog(Object.fromEntries(KEYS.filter((k) => k !== "page" && f[k] !== undefined && f[k] !== "").map((k) => [k, f[k]])));
   });
   // ------------------------------------------------------------- ⋮ assign menu
   let rows = {};

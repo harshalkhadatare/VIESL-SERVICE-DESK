@@ -66,7 +66,8 @@ def test_excel_export_is_formatted(client):
     assert ws["A5"].border.left.style == "thin"
     assert all(not str(c.value).startswith("=") for row in ws.iter_rows(min_row=5) for c in row if c.value)
     assert "Summary" in wb.sheetnames
-    assert client.get(f"{API}/export.xlsx", headers=auth("employee")).status_code == 403
+    # employees may download an Excel of their own tickets only (see test_export_dates.py)
+    assert client.get(f"{API}/export.xlsx", headers=auth("employee")).status_code == 200
 
 
 def test_employees_never_see_other_employees_tickets(client):

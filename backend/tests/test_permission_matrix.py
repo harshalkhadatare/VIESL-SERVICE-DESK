@@ -14,7 +14,7 @@ MATRIX = [
     ("employee", "it_admin_list", 403), ("admin", "it_admin_list", 200),
     ("employee", "priority", 403), ("admin", "priority", 200),
     ("employee", "ops_dashboard", 403), ("admin", "ops_dashboard", 200),
-    ("employee", "export", 403), ("admin", "export", 200),
+    ("employee", "export", 200), ("admin", "export", 200),   # employees: their own tickets only
     ("employee", "admin_users", 403), ("admin", "admin_users", 200),
     ("employee", "audit", 403), ("admin", "audit", 200),
     ("employee", "email_settings", 403), ("admin", "email_settings", 200),
