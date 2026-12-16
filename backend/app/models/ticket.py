@@ -63,6 +63,8 @@ class Ticket(Base, TimestampMixin, CreatedByMixin):
 
     root_cause: Mapped[str | None] = mapped_column(LongText)
     resolution_notes: Mapped[str | None] = mapped_column(LongText)
+    # ERP-IT tickets: what kind of fix it was — "erp_issue" | "deletion" | "master_data" (see RESOLUTION_TYPES)
+    resolution_type: Mapped[str | None] = mapped_column(Unicode(20))
 
     first_response_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     assigned_at: Mapped[datetime | None] = mapped_column(UTCDateTime)

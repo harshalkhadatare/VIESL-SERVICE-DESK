@@ -57,6 +57,21 @@ def ops(start: date | None = None, end: date | None = None, category_id: int | N
                             department_id=department_id, group_id=group_id, assignee_id=assignee_id, desk=desk)
 
 
+@router.get("/ratings")
+def ratings(start: date | None = None, end: date | None = None, category_id: int | None = None,
+            department_id: int | None = None, group_id: int | None = None, assignee_id: int | None = None,
+            desk: str | None = Query(None, pattern="^(it|erp|all)$"), rating: int | None = Query(None, ge=1, le=5),
+            p: Principal = Depends(require("dashboard.ops")), db: Session = Depends(get_db)):
+    """⭐ Satisfaction drill-down: each employee's rating and note per ticket (same tickets as the KPI)."""
+    tz = p.user.timezone
+    end = end or datetime.now(ZoneInfo(tz)).date()
+    start = start or end - timedelta(days=13)
+    if start > end:
+        raise BusinessRuleError("Start date must be before end date.")
+    return dash.ratings_list(db, p, start=start, end=end, tz=tz, rating=rating, category_id=category_id,
+                             department_id=department_id, group_id=group_id, assignee_id=assignee_id, desk=desk)
+
+
 @router.get("/sla")
 def sla_report(start: date | None = None, end: date | None = None,
                desk: str | None = Query(None, pattern="^(it|erp|all)$"),

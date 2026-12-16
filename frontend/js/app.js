@@ -13,6 +13,7 @@ import * as notificationsPage from "./pages/notifications.js";
 import * as adminPage from "./pages/admin.js";
 import * as annPage from "./pages/announcements.js";
 import * as slaPage from "./pages/sla.js";
+import * as ratingsPage from "./pages/ratings.js";
 import * as tasksPage from "./pages/tasks.js";
 import { openThemeMenu } from "./theme.js";
 import { setupChat, setChatCount, chatIcon } from "./chat.js";
@@ -33,6 +34,7 @@ const ROUTES = [
   [/^\/kb$/, kbPage.render, "kb"],
   [/^\/notifications$/, notificationsPage.render, "notifications"],
   [/^\/sla$/, slaPage.render, "dashboard", "dashboard.ops"],
+  [/^\/ratings$/, ratingsPage.render, "dashboard", "dashboard.ops"],
   [/^\/tasks$/, tasksPage.renderOverview, "tasks-home"],
   [/^\/tasks\/list$/, tasksPage.renderList, "tasks-list"],
   [/^\/tasks\/new$/, tasksPage.renderNew, "tasks-new"],

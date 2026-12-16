@@ -26,9 +26,10 @@ COLUMNS = [
     ("Ticket No.", 17), ("Raised on", 17), ("IT team", 12), ("Category", 28), ("Subcategory", 22),
     ("Subject", 46), ("Status", 17), ("Priority", 12), ("Raised by", 22), ("Employee ID", 13),
     ("Company", 34), ("Dept. category", 20), ("Department", 24), ("Assigned to", 22), ("Assignee ID", 13), ("Resolved on", 17),
-    ("Resolution notes", 40), ("Root cause", 34), ("Deadline", 12),
+    ("Resolution type", 16), ("Resolution notes", 40), ("Root cause", 34), ("Deadline", 12),
     ("Attachments", 13), ("File names", 34), ("Attachment link", 18),
 ]
+RESOLUTION_TYPES = {"erp_issue": "ERP Issue", "deletion": "Deletion", "master_data": "Master Data"}
 COL = {name: i for i, (name, _w) in enumerate(COLUMNS, start=1)}   # header → column number
 WRAP = {COL["Subject"], COL["Resolution notes"], COL["Root cause"], COL["File names"]}
 
@@ -107,6 +108,7 @@ def build_ticket_workbook(tickets, *, tz: str, company: str, title: str, filters
             t.assignee.full_name if t.assignee else "Unassigned",
             t.assignee.employee_code if t.assignee else "",
             t.resolved_at.astimezone(z).replace(tzinfo=None) if t.resolved_at else None,
+            RESOLUTION_TYPES.get(t.resolution_type or "", ""),
             t.resolution_notes or "",
             (t.root_cause or "") if internal else "IT only",
             _sla(t),

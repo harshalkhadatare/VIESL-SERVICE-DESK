@@ -302,9 +302,22 @@ def change_status(db: Session, p: Principal, number: str, data: StatusChangeIn) 
 
     if target == "RESOLVED":
         notes = (data.resolution_notes or "").strip()
+        rtype = data.resolution_type
+        if t.desk in ("erp", "both"):
+            # ERP-IT: say what kind of fix it was; a Master Data change needs no resolution note
+            if not rtype:
+                raise BusinessRuleError("Choose the resolution type: ERP Issue, Deletion or Master Data.",
+                                        details=[{"field": "resolution_type"}])
+            if rtype == "master_data" and not notes:
+                notes = "Master data updated."
+        else:
+            rtype = None
         if len(notes) < 5:
             raise BusinessRuleError("Resolution notes (at least 5 characters) are required to resolve.",
                                     details=[{"field": "resolution_notes"}])
+        if rtype != t.resolution_type:
+            add_history(db, t, "resolution_type", t.resolution_type, rtype, p.id)
+        t.resolution_type = rtype
         cause = (data.root_cause or "").strip()
         if len(cause) < 3:
             raise BusinessRuleError("Root cause (at least 3 characters) is required to resolve — it goes into the "

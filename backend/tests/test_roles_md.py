@@ -52,7 +52,7 @@ def test_md_tickets_are_private_to_md_and_chosen_admin(client, mail):  # noqa: F
     r = client.post(f"{T}/{n}/status", headers=auth("admin"), json={"to_status": "IN_PROGRESS", "expected_version": v})
     assert r.status_code == 200, r.text
     v = r.json()["version"]
-    client.post(f"{T}/{n}/status", headers=auth("admin"), json={"to_status": "RESOLVED", "root_cause": "Old battery",
+    client.post(f"{T}/{n}/status", headers=auth("admin"), json={"to_status": "RESOLVED", "resolution_type": "erp_issue", "root_cause": "Old battery",
                                                                 "resolution_notes": "Battery replaced", "expected_version": v})
     assert len(md_mail()) == 1
 

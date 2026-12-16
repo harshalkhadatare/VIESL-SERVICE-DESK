@@ -93,12 +93,9 @@ def my_trend(db: Session, p: Principal, period: str, tz: str) -> dict:
     }
 
 
-def ops_summary(db: Session, p: Principal, *, start: date, end: date, tz: str,
-                category_id: int | None = None, department_id: int | None = None,
-                group_id: int | None = None, assignee_id: int | None = None, desk: str | None = None) -> dict:
-    now = utcnow()
-    vis = ticket_visibility_clause(p)
-    filters = [vis]
+def ops_scope(p: Principal, *, category_id=None, department_id=None, group_id=None, assignee_id=None, desk=None):
+    """The tickets the operations dashboard counts (shared by its drill-down lists, so numbers always match)."""
+    filters = [ticket_visibility_clause(p)]
     if category_id:
         filters.append(Ticket.category_id == category_id)
     if department_id:
@@ -109,7 +106,47 @@ def ops_summary(db: Session, p: Principal, *, start: date, end: date, tz: str,
         filters.append(Ticket.assignee_id == assignee_id)
     if desk in ("it", "erp"):   # IT or ERP-IT dashboard; "Both" tickets count in both
         filters.append(Ticket.desk.in_([desk, "both"]))
-    scope = and_(*filters)
+    return and_(*filters)
+
+
+def ratings_list(db: Session, p: Principal, *, start: date, end: date, tz: str, rating: int | None = None,
+                 **filters) -> dict:
+    """Dashboard → Satisfaction: every rating behind the number — who rated which ticket, stars and comment.
+    Same tickets as the KPI (raised in the date range, same filters)."""
+    scope = ops_scope(p, **filters)
+    range_start, _ = _local_day_bounds(tz, start)
+    _, range_end = _local_day_bounds(tz, end)
+    where = [scope, Ticket.created_at >= range_start, Ticket.created_at < range_end]
+    dist = dict(db.execute(select(SatisfactionRating.rating, func.count()).join(Ticket, Ticket.id == SatisfactionRating.ticket_id)
+                           .where(*where).group_by(SatisfactionRating.rating)).all())
+    stmt = (select(SatisfactionRating, Ticket).join(Ticket, Ticket.id == SatisfactionRating.ticket_id).where(*where))
+    if rating:
+        stmt = stmt.where(SatisfactionRating.rating <= 2 if rating == 2 else SatisfactionRating.rating == rating)
+    rows = db.execute(stmt.order_by(SatisfactionRating.created_at.desc()).limit(1000)).all()
+    raters = {u.id: u for u in db.scalars(select(User).where(User.id.in_({r.rated_by for r, _ in rows} or {-1})))}
+    total = sum(dist.values())
+    return {
+        "average": round(sum(k * v for k, v in dist.items()) / total, 2) if total else None,
+        "count": total,
+        "distribution": {str(k): int(dist.get(k, 0)) for k in (5, 4, 3, 2, 1)},
+        "items": [{
+            "number": t.number, "subject": t.subject, "desk": t.desk, "rating": r.rating, "comment": r.comment,
+            "rated_at": r.created_at,
+            "employee": {"name": raters[r.rated_by].full_name if r.rated_by in raters else "—",
+                         "code": raters[r.rated_by].employee_code if r.rated_by in raters else None,
+                         "company": raters[r.rated_by].company if r.rated_by in raters else None},
+            "assignee": t.assignee.full_name if t.assignee else None,
+            "category": t.category.name if t.category else None,
+        } for r, t in rows],
+    }
+
+
+def ops_summary(db: Session, p: Principal, *, start: date, end: date, tz: str,
+                category_id: int | None = None, department_id: int | None = None,
+                group_id: int | None = None, assignee_id: int | None = None, desk: str | None = None) -> dict:
+    now = utcnow()
+    scope = ops_scope(p, category_id=category_id, department_id=department_id, group_id=group_id,
+                      assignee_id=assignee_id, desk=desk)
 
     range_start, _ = _local_day_bounds(tz, start)
     _, range_end = _local_day_bounds(tz, end)

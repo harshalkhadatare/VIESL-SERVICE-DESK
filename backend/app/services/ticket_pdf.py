@@ -193,7 +193,11 @@ def build_ticket_pdf(*, t, requester, attachments, viewer, tz: str | None) -> by
         if erp:
             out.append(("ERP details", erp, 2))
         if t.resolution_notes:
-            out.append(("Resolution", [("Action taken", _cut(t.resolution_notes, res_lines * 120, res_lines))], 1))
+            rows = [("Action taken", _cut(t.resolution_notes, res_lines * 120, res_lines))]
+            if t.resolution_type:
+                rows.insert(0, ("Resolution type", {"erp_issue": "ERP Issue", "deletion": "Deletion",
+                                                    "master_data": "Master Data"}.get(t.resolution_type, t.resolution_type)))
+            out.append(("Resolution", rows, 1))
         out.append(("Attachments", att, 1))
         return out
 

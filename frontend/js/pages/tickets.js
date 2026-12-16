@@ -24,6 +24,9 @@ const EMP_TABS = [
 const VIEWER_TABS = [["all", "All tickets", { scope: "all", status: "open" }], ["mine", "Raised by me", { scope: "mine" }]];
 const KEYS = ["q", "scope", "status", "priority", "category_id", "group_id", "assignee", "sla", "sort", "page",
   "requester", "starred", "department_id", "desk", "company", "today", "date_from", "resolved_from"];
+// what the "My requests" counts mean, shown above the list they open
+const MINE_STATUS = { open: "Open", PENDING_EMPLOYEE: "Awaiting your reply", "ASSIGNED,IN_PROGRESS,REOPENED": "Being worked on",
+  RESOLVED: "Fixed — please confirm", CLOSED: "Closed", CANCELLED: "Cancelled" };
 const DESK_TABS = [["it", "IT tickets", "inbox"], ["erp", "ERP-IT tickets", "layers"], ["all", "All tickets", "ticket"]];
 
 export async function render(view, _p, query) {
@@ -32,7 +35,8 @@ export async function render(view, _p, query) {
   const hasExplicit = KEYS.some((k) => query[k]);
   const f = hasExplicit ? { scope: "all", ...query } : { ...tabs[0][2] };
   // IT administrators start on their own department (IT or ERP-IT); "All tickets" shows both
-  if (staff && !f.desk) f.desk = state.me.desk || "all";
+  // …but their OWN requests (My requests links, "Raised by me") cover both departments, matching the home counts
+  if (staff && !f.desk) f.desk = f.scope === "mine" ? "all" : (state.me.desk || "all");
   if (!staff && !can("ticket.view_all") && !can("ticket.view_department")) f.scope = "mine";
   const activeTab = () => tabs.find(([, , p]) => Object.keys(p).every((k) => String(f[k] ?? "") === String(p[k]))
     && ["priority", "category_id", "sla", "q", "group_id", "requester", "department_id", "company", "today", "date_from", "resolved_from"].every((k) => !f[k])
@@ -140,7 +144,14 @@ export async function render(view, _p, query) {
         <button class="btn sm ghost" id="today-clear">${icon("x")} Clear</button></div>`
         : f.date_from || f.resolved_from ? html`<div class="filter-chip-bar">${icon("calendar")}
         Showing tickets <b>${f.resolved_from ? "resolved or closed" : "raised"} since ${fmtDate(`${f.resolved_from || f.date_from}T12:00:00`, false)}</b> · ${r.total} ticket${r.total === 1 ? "" : "s"}
-        <button class="btn sm ghost" id="today-clear">${icon("x")} Clear</button></div>` : "");
+        <button class="btn sm ghost" id="today-clear">${icon("x")} Clear</button></div>`
+        : staff && f.scope === "mine" ? html`<div class="filter-chip-bar">${icon("user")}
+        Showing <b>tickets you raised</b>${f.status ? html` · <b>${MINE_STATUS[f.status] || f.status}</b>` : ""} · ${r.total} ticket${r.total === 1 ? "" : "s"}
+        <button class="btn sm ghost" id="mine-clear">${icon("x")} Back to all tickets</button></div>` : "");
+      $("#mine-clear", view)?.addEventListener("click", () => {
+        KEYS.forEach((k) => { if (k !== "sort") delete f[k]; });
+        Object.assign(f, tabs[0][2]); f.desk = state.me.desk || "all"; load();
+      });
       $("#today-clear", view)?.addEventListener("click", () => { delete f.today; delete f.date_from; delete f.resolved_from; f.page = 1; load(); });
       $("#req-clear", view)?.addEventListener("click", () => { delete f.requester; $("#f-req", view).value = ""; f.page = 1; load(); });
       mount($("#rows", view), r.items.length ? html`${r.items.map((t) => html`
@@ -181,6 +192,7 @@ export async function render(view, _p, query) {
     const preset = tabs.find((t) => t[0] === b.dataset.tab)[2];
     KEYS.forEach((k) => { if (k !== "sort" && k !== "desk") delete f[k]; });
     Object.assign(f, preset);
+    if (staff && preset.scope === "mine") f.desk = "all";
     for (const [k, s] of Object.entries(sel)) { const el = $(s, view); if (el && k !== "sort") el.value = f[k] || ""; }
     $("#f-q", view).value = ""; if ($("#f-req", view)) $("#f-req", view).value = "";
     load();

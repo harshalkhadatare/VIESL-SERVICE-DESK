@@ -89,7 +89,7 @@ def _detail(db: Session, p: Principal, t: Ticket) -> TicketDetail:
         assignee=UserRef.model_validate(t.assignee) if t.assignee else None,
         contact_method=t.contact_method,
         root_cause=t.root_cause if _sees_internal(p, t) else None,  # internal: IT administrators only
-        resolution_notes=t.resolution_notes, created_at=t.created_at, updated_at=t.updated_at,
+        resolution_notes=t.resolution_notes, resolution_type=t.resolution_type, created_at=t.created_at, updated_at=t.updated_at,
         first_response_at=t.first_response_at, assigned_at=t.assigned_at, resolved_at=t.resolved_at,
         closed_at=t.closed_at, closure_reason=t.closure_reason, reopen_count=t.reopen_count, is_demo=t.is_demo,
         erp=t.erp, sla=snap if (staff or p.can("ticket.view_all")) else None,   # SLA is for IT only
@@ -248,7 +248,7 @@ def export_csv(f: ListFilters = Depends(list_filters), p: Principal = Depends(ge
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["Ticket", "IT team", "Subject", "Type", "Status", "Priority", "Category", "Requester", "Employee ID", "Company", "Dept. category",
-                "Department", "Support group", "Assignee", f"Created ({p.user.timezone})", "Resolved", "Resolution notes",
+                "Department", "Support group", "Assignee", f"Created ({p.user.timezone})", "Resolved", "Resolution type", "Resolution notes",
                 "Root cause", "SLA breached"])
     count = 0
     for t in db.scalars(stmt).all():
@@ -261,6 +261,7 @@ def export_csv(f: ListFilters = Depends(list_filters), p: Principal = Depends(ge
             t.support_group.name if t.support_group else "", t.assignee.full_name if t.assignee else "",
             t.created_at.astimezone(z).strftime("%Y-%m-%d %H:%M"),
             t.resolved_at.astimezone(z).strftime("%Y-%m-%d %H:%M") if t.resolved_at else "",
+            {"erp_issue": "ERP Issue", "deletion": "Deletion", "master_data": "Master Data"}.get(t.resolution_type or "", ""),
             t.resolution_notes or "", (t.root_cause or "") if internal else "",
             "Yes" if (t.sla and t.sla.resolution_breached) else "No"]])
     audit_p(db, p, "report.export", entity_type="ticket", detail={"rows": count, "filters": {

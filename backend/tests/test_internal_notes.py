@@ -20,7 +20,7 @@ def _setup(client):
                 files={"file": ("quote.pdf", b"%PDF-1.4 secret", "application/pdf")})
     v = client.get(f"{API}/{n}", headers=a).json()["version"]
     v = client.post(f"{API}/{n}/status", headers=a, json={"to_status": "IN_PROGRESS", "expected_version": v}).json()["version"]
-    r = client.post(f"{API}/{n}/status", headers=a, json={"to_status": "RESOLVED", "root_cause": "Faulty RAM stick",
+    r = client.post(f"{API}/{n}/status", headers=a, json={"to_status": "RESOLVED", "resolution_type": "erp_issue", "root_cause": "Faulty RAM stick",
                                                            "resolution_notes": "Replaced memory", "expected_version": v})
     assert r.status_code == 200, r.text
     return n

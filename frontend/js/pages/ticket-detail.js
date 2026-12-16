@@ -39,6 +39,12 @@ const fileKind = (a) => {
   return "";
 };
 
+// ERP-IT: what kind of fix it was (asked when resolving)
+const RES_TYPES = [["erp_issue", "ERP Issue", "A problem in the ERP was fixed"],
+  ["deletion", "Deletion", "A document / entry was deleted"],
+  ["master_data", "Master Data", "Master data created or changed — note optional"]];
+const RES_TYPE_NAME = Object.fromEntries(RES_TYPES.map(([v, l]) => [v, l]));
+
 export async function render(view, [number], query = {}) {
   let t, comments, history, attachments, tab = "conversation", composeInternal = false;
   const statusNames = Object.fromEntries((await catalog()).statuses.map((s) => [s.code, s.name]));
@@ -104,7 +110,7 @@ export async function render(view, [number], query = {}) {
             <div class="card-body"><div class="prose">${t.description}</div>
             ${t.erp ? erpBox(t.erp) : ""}</div></div>
 
-          ${t.resolution_notes ? html`<div class="card"><div class="card-head"><h2>Resolution</h2>
+          ${t.resolution_notes ? html`<div class="card"><div class="card-head"><h2>Resolution${t.resolution_type ? html` <span class="rtype-tag ${t.resolution_type}">${RES_TYPE_NAME[t.resolution_type] || t.resolution_type}</span>` : ""}</h2>
               <span class="hint">${t.resolved_at ? `Resolved ${fmtDate(t.resolved_at)}` : "Previously resolved"}</span></div>
             <div class="card-body"><div class="prose">${t.resolution_notes}</div>
             ${t.root_cause ? html`<div class="erp-box"><h3>Root cause <span class="tag-internal">${icon("lock")} internal</span></h3><div class="prose">${t.root_cause}</div></div>` : ""}
@@ -484,6 +490,7 @@ export async function render(view, [number], query = {}) {
 
   function statusModal() {
     const opts = t.allowed_transitions;
+    const erpDesk = t.desk === "erp" || t.desk === "both";
     openModal({ title: "Update status", subtitle: `Currently ${t.status.name}. Only valid next steps are listed.`, wide: true,
       body: html`<form id="sf" class="stack" style="gap:14px">
         <label class="field"><span class="lbl">New status</span><select name="to_status">${opts.map((s) => html`<option value="${s.code}">${s.name}</option>`)}</select></label>
@@ -491,7 +498,12 @@ export async function render(view, [number], query = {}) {
           <textarea name="reason" rows="2" maxlength="1000"></textarea>
           <div class="help" id="pe-help" hidden>The requester sees this question and is notified. The SLA clock pauses until they reply.</div></label>
         <div id="res-fields" class="stack" style="gap:14px" hidden>
-          <label class="field"><span class="lbl">Resolution notes<span class="req">*</span></span>
+          ${erpDesk ? html`<div class="field" id="rtype-field"><span class="lbl">Resolution type<span class="req">*</span></span>
+            <div class="rtype-group" role="radiogroup" aria-label="Resolution type">
+              ${RES_TYPES.map(([v, l, hint]) => html`<label class="rtype"><input type="radio" name="resolution_type" value="${v}" ${t.resolution_type === v ? "checked" : ""}>
+                <span><b>${l}</b><small>${hint}</small></span></label>`)}
+            </div></div>` : ""}
+          <label class="field" id="notes-field"><span class="lbl">Resolution notes<span class="req" id="notes-req">*</span> <span class="muted small" id="notes-opt" hidden>(optional for Master Data)</span></span>
             <textarea name="resolution_notes" rows="4" maxlength="8000" placeholder="What was done to fix it? (at least 5 characters) The requester will see this.">${t.resolution_notes || ""}</textarea></label>
           <label class="field"><span class="lbl">Root cause<span class="req">*</span> <span class="tag-internal">${icon("lock")} internal</span></span>
             <textarea name="root_cause" rows="2" maxlength="4000" placeholder="Why did it happen? e.g. Loose network cable, Wrong GST rate in item master, Expired password">${t.root_cause || ""}</textarea>
@@ -502,11 +514,15 @@ export async function render(view, [number], query = {}) {
         const f = $("#sf", el);
         const sync = () => {
           const v = f.to_status.value;
+          const md = f.resolution_type?.value === "master_data";
+          if ($("#notes-req", el)) { $("#notes-req", el).hidden = md; $("#notes-opt", el).hidden = !md; }
           $("#res-fields", el).hidden = v !== "RESOLVED";
           $("#pe-help", el).hidden = v !== "PENDING_EMPLOYEE";
           $("#rhint", el).textContent = ["PENDING_EMPLOYEE", "PENDING_VENDOR", "PENDING_CHANGE", "PENDING_APPROVAL", "CANCELLED", "REOPENED"].includes(v) ? "(required)" : "(optional)";
         };
-        f.to_status.addEventListener("change", sync); sync();
+        f.to_status.addEventListener("change", sync);
+        $$("[name=resolution_type]", el).forEach((r) => r.addEventListener("change", sync));
+        sync();
         $("#sok", el).addEventListener("click", async (e) => {
           const btn = e.currentTarget;
           const d = Object.fromEntries(new FormData(f));
@@ -514,7 +530,13 @@ export async function render(view, [number], query = {}) {
           if (d.to_status === "RESOLVED") {
             body.resolution_notes = d.resolution_notes.trim(); body.root_cause = d.root_cause.trim();
             const errs = {};
-            if (body.resolution_notes.length < 5) errs.resolution_notes = "Write at least 5 characters, e.g. “Fixed”.";
+            if (erpDesk) {
+              body.resolution_type = d.resolution_type || null;
+              if (!body.resolution_type) errs.resolution_type = "Choose ERP Issue, Deletion or Master Data.";
+            }
+            const notesNeeded = !(erpDesk && body.resolution_type === "master_data");
+            if (notesNeeded && body.resolution_notes.length < 5) errs.resolution_notes = "Write at least 5 characters, e.g. “Fixed”.";
+            if (!notesNeeded && body.resolution_notes && body.resolution_notes.length < 5) errs.resolution_notes = "Leave it empty or write at least 5 characters.";
             if (body.root_cause.length < 3) errs.root_cause = "Write the root cause — it is required for the Excel report.";
             if (Object.keys(errs).length) return showFieldErrors(f, errs);
           }

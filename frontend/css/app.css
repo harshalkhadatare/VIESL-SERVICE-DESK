@@ -2473,3 +2473,47 @@ html[data-mode="dark"] .wa-doc { background: rgba(255, 255, 255, .06); }
 .wa-viewer-bar .wa-icon-btn { color: #d1d7db; } .wa-viewer-bar .wa-icon-btn:hover { background: rgba(255, 255, 255, .1); color: #fff; }
 .wa-viewer-img { flex: 1; min-height: 0; display: grid; place-items: center; padding: 10px; }
 .wa-viewer-img img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 4px; box-shadow: 0 6px 30px rgba(0, 0, 0, .5); }
+
+/* Resolve an ERP-IT ticket: ERP Issue / Deletion / Master Data */
+.rtype-group { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.rtype { display: flex; gap: 10px; align-items: flex-start; padding: 11px 12px; border: 1.5px solid var(--border); border-radius: 12px;
+  cursor: pointer; background: var(--surface); transition: border-color .15s, background .15s, box-shadow .15s; font-weight: 400; }
+.rtype:hover { border-color: color-mix(in srgb, var(--primary) 55%, var(--border)); }
+.rtype input { margin-top: 3px; accent-color: var(--primary); flex: none; }
+.rtype span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rtype b { font-weight: 600; font-size: 14px; }
+.rtype small { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.rtype:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
+#rtype-field .err { margin-top: 6px; }
+.rtype-tag { display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; margin-left: 8px;
+  vertical-align: 2px; background: #e0e7ff; color: #3730a3; }
+.rtype-tag.deletion { background: #fee2e2; color: #b91c1c; } .rtype-tag.master_data { background: #dcfce7; color: #15803d; }
+html[data-mode="dark"] .rtype-tag { background: rgba(99,102,241,.2); color: #c7d2fe; }
+html[data-mode="dark"] .rtype-tag.deletion { background: rgba(239,68,68,.18); color: #fca5a5; }
+html[data-mode="dark"] .rtype-tag.master_data { background: rgba(34,197,94,.18); color: #86efac; }
+@media (max-width: 640px) { .rtype-group { grid-template-columns: 1fr; } }
+
+/* Dashboard → Satisfaction ratings */
+.rt-sum { display: grid; grid-template-columns: 220px minmax(0, 1fr) auto; gap: 16px; margin-bottom: 16px; }
+.rt-avg { padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; }
+.rt-avg .lbl { font-size: 13px; color: var(--muted); }
+.rt-avg > b { font-size: 34px; font-weight: 700; line-height: 1.1; } .rt-avg > b small { font-size: 15px; color: var(--muted); font-weight: 500; margin-left: 4px; }
+.rt-stars { letter-spacing: 1px; white-space: nowrap; font-size: 15px; }
+.rt-stars b { color: #f59e0b; font-weight: 400; } .rt-stars i { color: #d7dde5; font-style: normal; }
+.rt-dist { padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+.rt-bar { display: grid; grid-template-columns: 36px minmax(0, 1fr) 34px; align-items: center; gap: 10px; border: 0; background: transparent;
+  font: inherit; font-size: 12.5px; color: var(--text); padding: 3px 6px; border-radius: 6px; cursor: pointer; text-align: left; }
+.rt-bar:hover, .rt-bar.on { background: var(--surface-hover); }
+.rt-bar .track { height: 8px; border-radius: 99px; background: var(--surface-2, #eef2f7); overflow: hidden; }
+.rt-bar .track i { display: block; height: 100%; background: linear-gradient(90deg, #fbbf24, #f59e0b); border-radius: inherit; }
+.rt-bar b { text-align: right; font-variant-numeric: tabular-nums; }
+.rt-chips { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.rt-chips .chip-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 5px 12px;
+  font: inherit; font-size: 12.5px; cursor: pointer; white-space: nowrap; text-align: left; }
+.rt-chips .chip-btn.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.rt-table td { vertical-align: top; }
+.rt-subj { max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--muted); margin-top: 2px; }
+.rt-cell { white-space: nowrap; } .rt-cell .small { margin-left: 6px; }
+.rt-cell.low .rt-stars b { color: #ef4444; }
+.rt-note { max-width: 380px; font-style: italic; line-height: 1.45; }
+@media (max-width: 900px) { .rt-sum { grid-template-columns: 1fr; } .rt-chips { flex-direction: row; flex-wrap: wrap; } }

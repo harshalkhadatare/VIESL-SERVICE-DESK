@@ -334,7 +334,9 @@ async function load(view, quiet = false) {
       `#/sla?desk=${filters.desk}&days=${filters.days}`, `clickable-kpi ${H.sla_compliance_percent !== null && H.sla_compliance_percent < 80 ? "warn" : ""}`,
       html`${H.sla_measured} resolved tickets<span class="kpi-go">View ticket-wise details ${icon("chevRight")}</span>`)}
     ${kpi("Reopen rate", H.reopen_rate_percent === null ? "—" : html`${H.reopen_rate_percent}<small>%</small>`)}
-    ${kpi("Satisfaction", H.csat_average === null ? "—" : html`${H.csat_average}<small>/ 5</small>`, null, "", `${H.csat_responses} ratings`)}`);
+    ${kpi("Satisfaction", H.csat_average === null ? "—" : html`${H.csat_average}<small>/ 5</small>`,
+      `#/ratings?desk=${filters.desk || "all"}&days=${filters.days}${filters.group_id ? `&group_id=${filters.group_id}` : ""}${filters.category_id ? `&category_id=${filters.category_id}` : ""}${filters.department_id ? `&department_id=${filters.department_id}` : ""}`,
+      "clickable-kpi", html`${H.csat_responses} ratings<span class="kpi-go">See who rated what ${icon("chevRight")}</span>`)}`);
 
   drawToday(view, d.today, q);
   trendChart($("#trend", view), d.trend);

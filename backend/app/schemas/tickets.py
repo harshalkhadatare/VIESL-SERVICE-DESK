@@ -72,6 +72,7 @@ class StatusChangeIn(StrictIn):
     reason: str | None = Field(None, max_length=1000)
     resolution_notes: str | None = Field(None, max_length=8000)
     root_cause: str | None = Field(None, max_length=4000)
+    resolution_type: str | None = Field(None, pattern="^(erp_issue|deletion|master_data)$")
     expected_version: int
 
 
@@ -217,6 +218,7 @@ class TicketDetail(BaseModel):
     contact_method: str | None
     root_cause: str | None
     resolution_notes: str | None
+    resolution_type: str | None = None     # ERP-IT: erp_issue | deletion | master_data
     created_at: datetime
     updated_at: datetime
     first_response_at: datetime | None

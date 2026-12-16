@@ -20,10 +20,10 @@ def test_root_cause_required_and_in_excel(client):
     t = make_ticket(client, subject="Root cause check")
     n, v = t["number"], _start(client, t)
     r = client.post(f"{API}/{n}/status", headers=auth("admin"),
-                    json={"to_status": "RESOLVED", "resolution_notes": "Replaced toner", "expected_version": v})
+                    json={"to_status": "RESOLVED", "resolution_type": "erp_issue", "resolution_notes": "Replaced toner", "expected_version": v})
     assert r.status_code == 422 and "Root cause" in r.json()["error"]["message"]
     r = client.post(f"{API}/{n}/status", headers=auth("admin"),
-                    json={"to_status": "RESOLVED", "resolution_notes": "Replaced toner", "root_cause": "Toner empty",
+                    json={"to_status": "RESOLVED", "resolution_type": "erp_issue", "resolution_notes": "Replaced toner", "root_cause": "Toner empty",
                           "expected_version": v})
     assert r.status_code == 200
     ws = load_workbook(BytesIO(client.get(f"{API}/export.xlsx", params={"desk": "all"}, headers=auth("admin")).content))["Tickets"]
