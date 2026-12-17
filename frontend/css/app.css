@@ -2517,3 +2517,18 @@ html[data-mode="dark"] .rtype-tag.master_data { background: rgba(34,197,94,.18);
 .rt-cell.low .rt-stars b { color: #ef4444; }
 .rt-note { max-width: 380px; font-style: italic; line-height: 1.45; }
 @media (max-width: 900px) { .rt-sum { grid-template-columns: 1fr; } .rt-chips { flex-direction: row; flex-wrap: wrap; } }
+
+/* Dashboard number cards: separate cards with even gaps (they used to touch), calm hover — no bar poking out */
+.shell .content .kpis { background: transparent; border: 0; box-shadow: none; overflow: visible; gap: 14px; border-radius: 0;
+  backdrop-filter: none; -webkit-backdrop-filter: none; }
+.shell .content .kpis .kpi { border: 1px solid rgba(255, 255, 255, .55); border-radius: 14px; overflow: hidden; }
+html[data-mode="dark"] .shell .content .kpis .kpi { border-color: rgba(255, 255, 255, .08); }
+.shell .content .kpi:has(.kpi-link)::after, .shell .content .kpi:has(.kpi-link):hover::after { content: none; }
+.shell .content .kpi:has(.kpi-link):hover { transform: translateY(-2px); background: rgba(255, 255, 255, .97);
+  box-shadow: 0 12px 26px rgba(8, 16, 48, .2); border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+html[data-mode="dark"] .shell .content .kpi:has(.kpi-link):hover { background: rgba(22, 30, 52, .95); }
+.shell .content .kpi:has(.kpi-link):not(:has(.kpi-go))::before { content: "›"; position: absolute; top: 12px; right: 14px; font-size: 18px; line-height: 1;
+  color: var(--muted); opacity: .45; transition: opacity .15s, transform .15s; }
+.shell .content .kpi:has(.kpi-link):hover::before { opacity: 1; color: var(--primary); transform: translateX(2px); }
+@media (max-width: 1100px) { .shell .content .kpis { gap: 12px; } }
+@media (max-width: 640px) { .shell .content .kpis { gap: 10px; } .shell .content .kpis .kpi { border-bottom: 1px solid rgba(255, 255, 255, .55); } }
