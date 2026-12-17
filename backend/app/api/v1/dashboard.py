@@ -57,6 +57,22 @@ def ops(start: date | None = None, end: date | None = None, category_id: int | N
                             department_id=department_id, group_id=group_id, assignee_id=assignee_id, desk=desk)
 
 
+@router.get("/backdate-locks")
+def backdate_locks(desk: str | None = Query(None, pattern="^(it|erp|all)$"),
+                   p: Principal = Depends(require("dashboard.ops")), db: Session = Depends(get_db)):
+    """⏱ Back-date locks still open (as per approval), the soonest deadline first."""
+    from app.models import BackdateLock
+    from app.services.backdate_lock import lock_out
+    stmt = (select(BackdateLock, Ticket).join(Ticket, Ticket.id == BackdateLock.ticket_id)
+            .where(BackdateLock.closed_at.is_(None), ticket_visibility_clause(p)))
+    if desk in ("it", "erp"):
+        stmt = stmt.where(BackdateLock.desk == desk)
+    rows = db.execute(stmt.order_by(BackdateLock.until, BackdateLock.id)).all()
+    return {"items": [{**lock_out(lk), "number": t.number, "subject": t.subject,
+                       "requester": t.requester.full_name, "requester_code": t.requester.employee_code}
+                      for lk, t in rows]}
+
+
 @router.get("/ratings")
 def ratings(start: date | None = None, end: date | None = None, category_id: int | None = None,
             department_id: int | None = None, group_id: int | None = None, assignee_id: int | None = None,

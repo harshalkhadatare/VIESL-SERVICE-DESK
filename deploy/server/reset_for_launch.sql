@@ -27,7 +27,7 @@ SELECT (SELECT count(*) FROM users)            AS users,
 -- pointed at these, PostgreSQL would stop with an error and delete nothing — users can never be touched.
 TRUNCATE TABLE
     ticket_attachment_blobs, ticket_attachments, ticket_comments, ticket_history, ticket_assignments,
-    ticket_relationships, ticket_watchers, ticket_user_flags, ticket_erp_details, satisfaction_ratings,
+    ticket_relationships, ticket_watchers, ticket_user_flags, ticket_erp_details, backdate_locks, satisfaction_ratings,
     sla_tracking, automation_execution_logs, idempotency_keys,
     knowledge_article_versions, knowledge_articles, announcements,
     task_attachment_blobs, task_attachments, task_events, task_assignees, task_reads,

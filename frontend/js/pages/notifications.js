@@ -25,6 +25,8 @@ const EV = {
   task_extension:  ["Deadline", "clock", "info"],
   task_due_soon:   ["Due soon", "clock", "warn"],
   task_overdue:    ["Overdue", "alert", "danger"],
+  backdate_lock_ending: ["Back-date access ends", "clock", "warn"],
+  backdate_lock_due:    ["Close back-date lock", "alert", "danger"],
 };
 const KINDS = [["", "All types"], ["messages", "Messages"], ["updates", "Status updates"], ["alerts", "Alerts"]];
 

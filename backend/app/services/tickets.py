@@ -344,6 +344,13 @@ def change_status(db: Session, p: Principal, number: str, data: StatusChangeIn) 
         t.resolved_at = None
         t.closed_at = None
 
+    if (data.lock_days or data.lock_until) and target in ("RESOLVED", "CLOSED"):
+        if not staff:
+            raise BusinessRuleError("Only IT can open a back-date lock.")
+        from app.services.backdate_lock import set_lock
+        set_lock(db, p, t, days=data.lock_days, until=None if data.lock_days else data.lock_until,
+                 approved_by=data.lock_approved_by, note=data.lock_note)
+
     t.status_code = target
     sla_svc.on_status_change(db, t, old, target, now)
     if staff and target in RESPONSE_STATUSES:

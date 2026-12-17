@@ -94,6 +94,11 @@ def ticket_comment(db: Session, t: Ticket, actor_id: int, body: str, internal: b
            creator=_requester(db, t))
 
 
+def lock_event(db: Session, t: Ticket, actor_id: int, action: str, details: str) -> None:
+    _write(db, kind="Ticket", number=t.number, title=t.subject, action=action, details=details,
+           actor_id=actor_id, creator=_requester(db, t))
+
+
 def ticket_printed(db: Session, t: Ticket, actor_id: int) -> None:
     _write(db, kind="Ticket", number=t.number, title=t.subject, action="Printed (PDF)",
            details="Ticket printed / saved as PDF", actor_id=actor_id, creator=_requester(db, t))

@@ -13,7 +13,7 @@ from app.api.deps import Principal
 from app.core.config import get_settings
 from app.core.errors import Forbidden
 from app.models import (
-    AutomationExecutionLog, IdempotencyKey, KnowledgeArticle, Notification, SatisfactionRating, SLATracking, Ticket,
+    AutomationExecutionLog, BackdateLock, IdempotencyKey, KnowledgeArticle, Notification, SatisfactionRating, SLATracking, Ticket,
     TicketAssignment, TicketAttachment, TicketAttachmentBlob, TicketComment, TicketErpDetail, TicketHistory,
     TicketRelationship, TicketUserFlag, TicketWatcher,
 )
@@ -71,6 +71,7 @@ def purge_tickets(db: Session, ids: list[int]) -> list[str]:
         delete(TicketRelationship).where(or_(TicketRelationship.source_ticket_id.in_(ids),
                                              TicketRelationship.target_ticket_id.in_(ids))),
         delete(TicketErpDetail).where(TicketErpDetail.ticket_id.in_(ids)),
+        delete(BackdateLock).where(BackdateLock.ticket_id.in_(ids)),
         delete(SLATracking).where(SLATracking.ticket_id.in_(ids)),
         delete(SatisfactionRating).where(SatisfactionRating.ticket_id.in_(ids)),
         delete(IdempotencyKey).where(IdempotencyKey.ticket_id.in_(ids)),

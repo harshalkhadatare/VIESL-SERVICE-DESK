@@ -2532,3 +2532,41 @@ html[data-mode="dark"] .shell .content .kpi:has(.kpi-link):hover { background: r
 .shell .content .kpi:has(.kpi-link):hover::before { opacity: 1; color: var(--primary); transform: translateX(2px); }
 @media (max-width: 1100px) { .shell .content .kpis { gap: 12px; } }
 @media (max-width: 640px) { .shell .content .kpis { gap: 10px; } .shell .content .kpis .kpi { border-bottom: 1px solid rgba(255, 255, 255, .55); } }
+
+/* ⏱ ERP back-date lock (as per approval) */
+.lock-box { border: 1.5px dashed color-mix(in srgb, var(--primary) 40%, var(--border)); border-radius: 14px; padding: 12px 14px; background: color-mix(in srgb, var(--primary) 4%, var(--surface)); }
+.lock-box.standalone { border: 0; padding: 0; background: transparent; }
+.lock-toggle { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-weight: 400; }
+.lock-toggle input { margin-top: 3px; width: 17px; height: 17px; accent-color: var(--primary); flex: none; }
+.lock-toggle span { display: flex; flex-direction: column; gap: 2px; }
+.lock-toggle b { font-size: 14px; } .lock-toggle small { font-size: 12.5px; color: var(--muted); }
+.lock-body { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+.lock-box.standalone .lock-body { margin-top: 0; }
+.lock-days { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.lock-days .chip-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 12px;
+  font: inherit; font-size: 13px; cursor: pointer; }
+.lock-days .chip-btn:hover { border-color: var(--primary); }
+.lock-days .chip-btn.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+.lock-days input { width: 92px; }
+.lock-when { font-size: 13.5px; padding: 9px 12px; border-radius: 10px; background: var(--primary-soft); }
+.lock-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 600px) { .lock-2 { grid-template-columns: 1fr; } }
+.lock-pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+  background: #e0f2fe; color: #075985; text-decoration: none; white-space: nowrap; }
+.lock-pill.soon, .lock-pill.due { background: #fef3c7; color: #92400e; }
+.lock-pill.overdue { background: #fee2e2; color: #b91c1c; }
+.lock-pill.closed { background: #e5e7eb; color: #4b5563; }
+html[data-mode="dark"] .lock-pill { background: rgba(14,165,233,.18); color: #7dd3fc; }
+html[data-mode="dark"] .lock-pill.soon, html[data-mode="dark"] .lock-pill.due { background: rgba(245,158,11,.18); color: #fcd34d; }
+html[data-mode="dark"] .lock-pill.overdue { background: rgba(239,68,68,.18); color: #fca5a5; }
+.lock-card .card-head { display: flex; align-items: center; gap: 8px; }
+.lock-card .card-head h2 { flex: 1; }
+.lock-card.overdue { box-shadow: 0 0 0 2px rgba(239, 68, 68, .45), 0 10px 30px rgba(8, 16, 48, .18); }
+.lock-big { font-size: 13.5px; color: var(--muted); } .lock-big b { display: block; font-size: 19px; color: var(--text); margin-top: 2px; }
+.lock-card.overdue .lock-big b { color: #b91c1c; }
+.lock-dl { display: grid; grid-template-columns: 96px 1fr; gap: 5px 10px; margin: 12px 0 0; font-size: 13px; }
+.lock-dl dt { color: var(--muted); } .lock-dl dd { margin: 0; }
+.lock-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.locks-card { margin-bottom: 18px; overflow: hidden; }
+.locks-card td { vertical-align: top; }
+.lk-subj { max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

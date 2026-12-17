@@ -58,7 +58,7 @@ NOTIF_KINDS = {
     "updates": ("ticket_created", "ticket_assigned", "status_changed", "ticket_resolved", "ticket_reopened", "ticket_closed",
                 "ticket_deleted",
                 "task_assigned", "task_submitted", "task_completed", "task_returned", "task_extension"),
-    "alerts": ("sla_warning", "sla_breached", "task_due_soon", "task_overdue"),
+    "alerts": ("sla_warning", "sla_breached", "task_due_soon", "task_overdue", "backdate_lock_ending", "backdate_lock_due"),
 }
 
 

@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, File, Form, Header, Query, Response, UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -74,6 +74,8 @@ def _detail(db: Session, p: Principal, t: Ticket) -> TicketDetail:
     rating = db.scalar(select(SatisfactionRating).where(SatisfactionRating.ticket_id == t.id))
     staff = can_work_ticket(p, t)
     snap = sla_snapshot(db, t)
+    from app.services.backdate_lock import current_lock, lock_out
+    lock = lock_out(current_lock(db, t.id)) if t.desk in ("erp", "both") else None
     return TicketDetail(
         number=t.number, version=t.version, desk=t.desk, subject=t.subject, description=t.description,
         ticket_type=t.ticket_type, status=CodeRef(code=t.status.code, name=t.status.name),
@@ -89,7 +91,8 @@ def _detail(db: Session, p: Principal, t: Ticket) -> TicketDetail:
         assignee=UserRef.model_validate(t.assignee) if t.assignee else None,
         contact_method=t.contact_method,
         root_cause=t.root_cause if _sees_internal(p, t) else None,  # internal: IT administrators only
-        resolution_notes=t.resolution_notes, resolution_type=t.resolution_type, created_at=t.created_at, updated_at=t.updated_at,
+        resolution_notes=t.resolution_notes, resolution_type=t.resolution_type, backdate_lock=lock,
+        created_at=t.created_at, updated_at=t.updated_at,
         first_response_at=t.first_response_at, assigned_at=t.assigned_at, resolved_at=t.resolved_at,
         closed_at=t.closed_at, closure_reason=t.closure_reason, reopen_count=t.reopen_count, is_demo=t.is_demo,
         erp=t.erp, sla=snap if (staff or p.can("ticket.view_all")) else None,   # SLA is for IT only
@@ -392,6 +395,43 @@ def ticket_pdf(number: str, p: Principal = Depends(get_principal), db: Session =
     db.commit()
     return Response(pdf, media_type="application/pdf", headers={
         "Content-Disposition": f'attachment; filename="{t.number}.pdf"', "Cache-Control": "no-store"})
+
+
+class LockIn(BaseModel):
+    days: int | None = Field(None, ge=1, le=60)
+    until: date | None = None
+    approved_by: str | None = Field(None, max_length=120)
+    note: str | None = Field(None, max_length=300)
+
+
+def _lock_staff(db: Session, p: Principal, number: str):
+    t = get_visible_ticket(db, p, number)
+    if not (can_work_ticket(p, t) or p.can("ticket.manage_all")):
+        raise Forbidden("Only IT can change the back-date lock.")
+    return t
+
+
+@router.put("/{number}/backdate-lock", tags=["Tickets"])
+def set_backdate_lock(number: str, data: LockIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """⏱ Open or change the back-date lock timer (N working days — Sundays not counted — or an exact date)."""
+    from app.services.backdate_lock import lock_out, set_lock
+    t = _lock_staff(db, p, number)
+    lock = set_lock(db, p, t, days=data.days, until=None if data.days else data.until,
+                    approved_by=data.approved_by, note=data.note)
+    db.commit()
+    db.refresh(lock)
+    return lock_out(lock)
+
+
+@router.post("/{number}/backdate-lock/close", tags=["Tickets"])
+def close_backdate_lock(number: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
+    """✓ The lock has been closed in the ERP — stops the reminders."""
+    from app.services.backdate_lock import close_lock, lock_out
+    t = _lock_staff(db, p, number)
+    lock = close_lock(db, p, t)
+    db.commit()
+    db.refresh(lock)
+    return lock_out(lock)
 
 
 class StarIn(BaseModel):

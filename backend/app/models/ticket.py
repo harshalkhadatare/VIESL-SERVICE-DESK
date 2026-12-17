@@ -1,7 +1,7 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
-    LargeBinary, BigInteger, Boolean, CheckConstraint, ForeignKey, Index, Integer, Unicode, UniqueConstraint, false,
+    LargeBinary, BigInteger, Boolean, CheckConstraint, Date, ForeignKey, Index, Integer, Unicode, UniqueConstraint, false,
 )
 from sqlalchemy.dialects import mssql
 from sqlalchemy.ext.hybrid import hybrid_property
@@ -276,3 +276,28 @@ class IdempotencyKey(Base):
     key: Mapped[str] = mapped_column(Unicode(80), nullable=False)
     ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+
+
+class BackdateLock(Base):
+    """ERP back-date lock opened for an employee as per the GM's approval, for N working days (Sundays don't count).
+    10 AM reminders: the employee one working day before; that department's IT admins on the day and every working
+    day after, until someone marks the lock as closed."""
+    __tablename__ = "backdate_locks"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("tickets.id", ondelete="CASCADE"), nullable=False, index=True)
+    desk: Mapped[str] = mapped_column(Unicode(10), nullable=False)
+    days: Mapped[int | None] = mapped_column(Integer)
+    until: Mapped["date"] = mapped_column(Date, nullable=False)
+    approved_by: Mapped[str | None] = mapped_column(Unicode(120))
+    note: Mapped[str | None] = mapped_column(Unicode(300))
+    opened_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    opened_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, nullable=False)
+    closed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    user_reminded_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    admin_reminded_on: Mapped["date | None"] = mapped_column(Date)
+    admin_reminders: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    ticket: Mapped["Ticket"] = relationship()
+    opener: Mapped[User | None] = relationship(foreign_keys=[opened_by])
+    closer: Mapped[User | None] = relationship(foreign_keys=[closed_by])

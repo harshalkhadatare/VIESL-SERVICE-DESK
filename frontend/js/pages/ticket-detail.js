@@ -45,6 +45,91 @@ const RES_TYPES = [["erp_issue", "ERP Issue", "A problem in the ERP was fixed"],
   ["master_data", "Master Data", "Master data created or changed — note optional"]];
 const RES_TYPE_NAME = Object.fromEntries(RES_TYPES.map(([v, l]) => [v, l]));
 
+// ---- ⏱ ERP back-date lock (as per the GM's approval): N working days, Sundays not counted
+const LOCK_DAYS = [1, 3, 5, 7, 10, 15];
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const fmtDay = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" });
+function addWorkingDays(n) {
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0) n--; }
+  return isoDay(d);
+}
+function lockLeft(L) {
+  if (!L.open) return "Lock closed";
+  if (L.state === "overdue") return `Lock overdue by ${-L.days_left} day${L.days_left === -1 ? "" : "s"}`;
+  if (L.state === "due") return "Close the lock today";
+  return `${L.days_left} day${L.days_left === 1 ? "" : "s"} left`;
+}
+function lockFields(t, standalone = false) {
+  const L = t.backdate_lock?.open ? t.backdate_lock : null;
+  return html`<div id="lock-fields" class="lock-box ${standalone ? "standalone" : ""}" ${standalone ? "" : "hidden"}>
+    ${standalone ? html`<input type="checkbox" name="lock_on" checked hidden>` : html`<label class="lock-toggle"><input type="checkbox" name="lock_on" ${L ? "checked" : ""}>
+      <span><b>⏱ Back-date lock opened (as per approval)</b><small>Optional — set a timer. The employee is reminded one day before; IT admins on the day until the lock is closed.</small></span></label>`}
+    <div class="lock-body" id="lock-body" ${standalone || L ? "" : "hidden"}>
+      <div class="field"><span class="lbl">Open for (working days)</span>
+        <div class="lock-days">${LOCK_DAYS.map((n) => html`<button type="button" class="chip-btn ${L?.days === n ? "on" : ""}" data-ld="${n}">${n} day${n === 1 ? "" : "s"}</button>`)}
+          <input type="number" name="lock_days" min="1" max="60" placeholder="Other" value="${L?.days && !LOCK_DAYS.includes(L.days) ? L.days : ""}" aria-label="Number of working days"></div></div>
+      <div class="field"><span class="lbl">…or until a date</span><input type="date" name="lock_until" min="${addWorkingDays(1)}" value="${L && !L.days ? L.until : ""}"></div>
+      <div class="lock-when" id="lock-when"></div>
+      <div class="lock-2">
+        <label class="field"><span class="lbl">Approved by <span class="muted small">(optional)</span></span><input type="text" name="lock_approved_by" maxlength="120" placeholder="e.g. GM sir" value="${L?.approved_by || ""}"></label>
+        <label class="field"><span class="lbl">Approval note <span class="muted small">(optional)</span></span><input type="text" name="lock_note" maxlength="300" placeholder="e.g. Paper approval ref. 45/26" value="${L?.note || ""}"></label>
+      </div>
+    </div></div>`;
+}
+function wireLockFields(el, f) {
+  const box = $("#lock-fields", el);
+  if (!box) return;
+  let days = Number(f.lock_days?.value) || (box.querySelector(".chip-btn.on") ? Number(box.querySelector(".chip-btn.on").dataset.ld) : 0);
+  const show = () => {
+    const until = days ? addWorkingDays(days) : f.lock_until.value;
+    let when = until;
+    if (until && !days) { const d = new Date(`${until}T12:00:00`); if (d.getDay() === 0) { d.setDate(d.getDate() + 1); when = isoDay(d); } }
+    $("#lock-when", el).innerHTML = "";
+    const b = document.createElement("b"); b.textContent = when ? fmtDay(when) : "—";
+    $("#lock-when", el).append("Lock must be closed on: ", b, document.createTextNode(" · Sundays not counted"));
+  };
+  f.lock_on?.addEventListener("change", () => { $("#lock-body", el).hidden = !f.lock_on.checked; });
+  $$("[data-ld]", el).forEach((b) => b.addEventListener("click", () => {
+    days = Number(b.dataset.ld); f.lock_days.value = ""; f.lock_until.value = "";
+    $$("[data-ld]", el).forEach((x) => x.classList.toggle("on", x === b)); show();
+  }));
+  f.lock_days.addEventListener("input", () => { days = Number(f.lock_days.value) || 0; f.lock_until.value = ""; $$("[data-ld]", el).forEach((x) => x.classList.remove("on")); show(); });
+  f.lock_until.addEventListener("change", () => { days = 0; f.lock_days.value = ""; $$("[data-ld]", el).forEach((x) => x.classList.remove("on")); show(); });
+  f._lockDays = () => days;
+  show();
+}
+function readLock(f) {
+  const days = f._lockDays ? f._lockDays() : Number(f.lock_days.value) || 0;
+  const until = f.lock_until.value;
+  const extra = { lock_approved_by: f.lock_approved_by.value.trim() || null, lock_note: f.lock_note.value.trim() || null };
+  if (days) {
+    if (days < 1 || days > 60) return { error: "Between 1 and 60 working days.", field: "lock_days" };
+    return { body: { lock_days: days, ...extra } };
+  }
+  if (until) return { body: { lock_until: until, ...extra } };
+  return { error: "Choose the number of days or a date.", field: "lock_days" };
+}
+function lockCard(t) {
+  const L = t.backdate_lock;
+  return html`<div class="card lock-card ${L.state}" id="lock-card"><div class="card-head"><h2>⏱ Back-date lock</h2>
+      <span class="lock-pill ${L.state}">${L.open ? lockLeft(L) : "Closed"}</span></div>
+    <div class="card-body">
+      <div class="lock-big">${L.open ? "Close by" : "Was due"} <b>${fmtDay(L.until)}</b></div>
+      <dl class="lock-dl">
+        <dt>Given</dt><dd>${L.days ? `${L.days} working day${L.days === 1 ? "" : "s"} (Sundays not counted)` : "Until a set date"}</dd>
+        ${L.approved_by ? html`<dt>Approved by</dt><dd>${L.approved_by}</dd>` : ""}
+        ${L.note ? html`<dt>Note</dt><dd>${L.note}</dd>` : ""}
+        <dt>Opened</dt><dd>${fmtDate(L.opened_at)}${L.opened_by ? ` · ${L.opened_by}` : ""}</dd>
+        ${L.closed_at ? html`<dt>Closed</dt><dd>${fmtDate(L.closed_at)}${L.closed_by ? ` · ${L.closed_by}` : ""}</dd>` : ""}
+        ${L.open && L.admin_reminders ? html`<dt>Reminders</dt><dd>${L.admin_reminders} sent to IT</dd>` : ""}
+      </dl>
+      ${L.open && t.can_work ? html`<div class="lock-acts"><button class="btn primary sm" id="lock-close">${icon("check")} Lock closed</button>
+        <button class="btn sm" id="lock-change">${icon("clock")} Change days</button></div>` : ""}
+      ${L.open && !t.can_work ? html`<p class="small muted" style="margin:10px 0 0">Your back-date access is open until this date. You'll get a reminder one day before.</p>` : ""}
+    </div></div>`;
+}
+
 export async function render(view, [number], query = {}) {
   let t, comments, history, attachments, tab = "conversation", composeInternal = false;
   const statusNames = Object.fromEntries((await catalog()).statuses.map((s) => [s.code, s.name]));
@@ -75,8 +160,11 @@ export async function render(view, [number], query = {}) {
         <div style="min-width:0;flex:1">
           <div class="ticket-title"><span class="t-id" style="font-size:13.5px">${t.number}</span>${deskBadge(t.desk)}${statusBadge(t.status)}${prioBadge(t.priority)}
             ${t.is_demo ? html`<span class="pill demo">Demo data</span>` : ""}
+            ${t.backdate_lock?.open ? html`<a href="#lock-card" class="lock-pill ${t.backdate_lock.state}" title="Back-date lock is open — close by ${fmtDay(t.backdate_lock.until)}">⏱ ${lockLeft(t.backdate_lock)}</a>` : ""}
             <button class="ticket-star ${t.starred ? "on" : ""}" id="star-btn" aria-pressed="${t.starred}" title="Star tickets to find them quickly in the ★ Starred tab">${icon("star")} ${t.starred ? "Starred" : "Star"}</button>
-            <button class="ticket-star print" id="print-btn" title="Download this ticket as a one-page PDF to print or share">${icon("printer")} Print / PDF</button></div>
+            <button class="ticket-star print" id="print-btn" title="Download this ticket as a one-page PDF to print or share">${icon("printer")} Print / PDF</button>
+            ${t.can_work && (t.desk === "erp" || t.desk === "both") && ["RESOLVED", "CLOSED"].includes(t.status.code) && !t.backdate_lock?.open
+              ? html`<button class="ticket-star" id="lock-open" title="Set a back-date lock timer as per the GM's approval">⏱ Set back-date lock</button>` : ""}</div>
           <h1 style="margin-top:8px">${t.subject}</h1>
           <div class="meta-line"><span>${icon("user")} ${t.can_work && t.requester.employee_code ? html`<a href="#/tickets?scope=all&requester=${encodeURIComponent(t.requester.employee_code)}" title="All tickets raised by ${t.requester.full_name}">${nameId(t.requester)}</a>` : nameId(t.requester)}</span><span title="Raised on ${fmtDate(t.created_at)}">${icon("clock")} Raised ${fmtDate(t.created_at)} <span class="muted">(${fmtAgo(t.created_at)})</span></span>
             <span>${icon("layers")} ${t.category.name}${t.subcategory ? ` › ${t.subcategory.name}` : ""}</span>
@@ -131,6 +219,7 @@ export async function render(view, [number], query = {}) {
         </div>
 
         <aside class="stack">
+          ${t.backdate_lock ? lockCard(t) : ""}
           <div class="card"><div class="card-head"><h2>Details</h2></div><div class="card-body">
             ${t.relations.length ? html`<div class="rel-top">${icon("link")}<div><span class="rel-lbl">Related ticket${t.relations.length > 1 ? "s" : ""}</span>
               ${t.relations.map((r) => html`<a class="rel-link" href="#/tickets/${r.number}" title="${r.subject}">
@@ -340,6 +429,14 @@ export async function render(view, [number], query = {}) {
   });
 
   function wire() {
+    $("#lock-close", view)?.addEventListener("click", async (e) => {
+      if (!await confirmDialog({ title: "Lock closed in the ERP?", message: "Confirm that the back-date lock has been closed again in the ERP. The reminders stop.", confirmText: "Yes, lock closed" })) return;
+      busy(e.currentTarget);
+      try { await api.post(`/tickets/${encodeURIComponent(number)}/backdate-lock/close`); await reload("Back-date lock marked as closed."); }
+      catch (ex) { errorToast(ex); busy(e.currentTarget, false); }
+    });
+    $("#lock-change", view)?.addEventListener("click", () => lockModal());
+    $("#lock-open", view)?.addEventListener("click", () => lockModal());
     $("#notes-read", view)?.addEventListener("click", async (e) => {
       busy(e.currentTarget);
       try {
@@ -488,6 +585,28 @@ export async function render(view, [number], query = {}) {
       }) });
   }
 
+  function lockModal() {
+    const L = t.backdate_lock;
+    openModal({ title: L?.open ? "Change back-date lock" : "Open back-date lock",
+      subtitle: "As per the GM's approval. Sundays are not counted.",
+      body: html`<form id="lkf" class="stack" style="gap:14px">${lockFields(t, true)}</form>`,
+      actions: html`<button class="btn" data-close>Cancel</button><button class="btn primary" id="lkok">Save</button>`,
+      onMount: (el, close) => {
+        const f = $("#lkf", el);
+        wireLockFields(el, f);
+        $("#lkok", el).addEventListener("click", async (e) => {
+          const lk = readLock(f);
+          if (lk.error) return showFieldErrors(f, { [lk.field]: lk.error });
+          busy(e.currentTarget);
+          try {
+            await api.put(`/tickets/${encodeURIComponent(number)}/backdate-lock`,
+              { days: lk.body.lock_days ?? null, until: lk.body.lock_until ?? null, approved_by: lk.body.lock_approved_by, note: lk.body.lock_note });
+            close(); await reload("Back-date lock saved.");
+          } catch (ex) { busy(e.currentTarget, false); showFieldErrors(f, ex.fieldErrors?.() || {}); errorToast(ex); }
+        });
+      } });
+  }
+
   function statusModal() {
     const opts = t.allowed_transitions;
     const erpDesk = t.desk === "erp" || t.desk === "both";
@@ -508,7 +627,8 @@ export async function render(view, [number], query = {}) {
           <label class="field"><span class="lbl">Root cause<span class="req">*</span> <span class="tag-internal">${icon("lock")} internal</span></span>
             <textarea name="root_cause" rows="2" maxlength="4000" placeholder="Why did it happen? e.g. Loose network cable, Wrong GST rate in item master, Expired password">${t.root_cause || ""}</textarea>
             <div class="help">Required. IT only — the employee doesn't see it. It appears in the Excel report.</div></label>
-        </div></form>`,
+        </div>
+        ${erpDesk && t.can_work ? lockFields(t) : ""}</form>`,
       actions: html`<button class="btn" data-close>Cancel</button><button class="btn primary" id="sok">Update</button>`,
       onMount: (el, close) => {
         const f = $("#sf", el);
@@ -517,11 +637,13 @@ export async function render(view, [number], query = {}) {
           const md = f.resolution_type?.value === "master_data";
           if ($("#notes-req", el)) { $("#notes-req", el).hidden = md; $("#notes-opt", el).hidden = !md; }
           $("#res-fields", el).hidden = v !== "RESOLVED";
+          if ($("#lock-fields", el)) $("#lock-fields", el).hidden = !["RESOLVED", "CLOSED"].includes(v);
           $("#pe-help", el).hidden = v !== "PENDING_EMPLOYEE";
           $("#rhint", el).textContent = ["PENDING_EMPLOYEE", "PENDING_VENDOR", "PENDING_CHANGE", "PENDING_APPROVAL", "CANCELLED", "REOPENED"].includes(v) ? "(required)" : "(optional)";
         };
         f.to_status.addEventListener("change", sync);
         $$("[name=resolution_type]", el).forEach((r) => r.addEventListener("change", sync));
+        wireLockFields(el, f);
         sync();
         $("#sok", el).addEventListener("click", async (e) => {
           const btn = e.currentTarget;
@@ -539,6 +661,11 @@ export async function render(view, [number], query = {}) {
             if (!notesNeeded && body.resolution_notes && body.resolution_notes.length < 5) errs.resolution_notes = "Leave it empty or write at least 5 characters.";
             if (body.root_cause.length < 3) errs.root_cause = "Write the root cause — it is required for the Excel report.";
             if (Object.keys(errs).length) return showFieldErrors(f, errs);
+          }
+          if (["RESOLVED", "CLOSED"].includes(d.to_status) && f.lock_on?.checked) {
+            const lk = readLock(f);
+            if (lk.error) return showFieldErrors(f, { [lk.field]: lk.error });
+            Object.assign(body, lk.body);
           }
           showFieldErrors(f, {});
           busy(btn);

@@ -75,9 +75,20 @@ def task_rows(t, due_text: str) -> str:
             + '</table>')
 
 
+LOCK_HEADLINE = {
+    "backdate_lock_ending": ("Your back-date access ends tomorrow", None,
+                             "Finish your pending ERP entries today. After the deadline IT will close the lock again."),
+    "backdate_lock_due": ("Time to close the back-date lock", None,
+                          "Close the lock in the ERP, then open the ticket and click “Lock closed”. "
+                          "This reminder repeats every working day until then."),
+}
+
+
 def pick_art(event: str, title: str, ticket, is_staff_recipient: bool) -> str:
     if event in TASK_ART:
         return TASK_ART[event]
+    if event in LOCK_HEADLINE:
+        return "alert"
     t = (title or "").lower()
     if event == "ticket_created":
         return "bell" if is_staff_recipient else "received"
@@ -202,6 +213,9 @@ def build(*, company: str, base_url: str, url: str, recipient_name: str, event: 
     if event in TASK_HEADLINE:
         big, sentence, tip = TASK_HEADLINE[event]
         sentence = title or sentence
+    elif event in LOCK_HEADLINE:
+        big, _, tip = LOCK_HEADLINE[event]
+        sentence = title
     else:
         big, sentence, tip = headline(kind, ticket, is_staff_recipient, title)
     images: dict[str, bytes] = {}

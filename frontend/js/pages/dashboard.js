@@ -1,7 +1,7 @@
 import { api } from "../api.js";
 import { watch } from "../live.js";
 import { state, can, catalog, supportGroups } from "../state.js";
-import { $, html, mount, icon, fmtRelative, fmtMinutes, fmtNum, statusBadge, prioBadge, emptyState, errorToast,
+import { $, $$, html, mount, icon, fmtRelative, fmtMinutes, fmtNum, statusBadge, prioBadge, emptyState, errorToast,
   skeletonRows, toast } from "../ui.js";
 import { trendChart, hbars, donut, tipHandlers } from "../charts.js";
 
@@ -222,6 +222,7 @@ async function renderOps(view) {
     <div class="kpis" id="live">${Array.from({ length: 6 }, () => html`<div class="kpi"><div class="skeleton" style="width:60%"></div><div class="skeleton" style="width:35%;height:26px;margin-top:8px"></div></div>`)}</div>
     <div class="section-label">Performance</div>
     <div class="kpis" id="hist"></div>
+    <div id="locks-wrap"></div>
     <div class="section-label">Today <span class="pill" id="today-date"></span></div>
     <div class="today-mod compact" id="today">${[1, 2].map(() => html`<div class="card td-tile"><div class="skeleton" style="width:50%"></div><div class="skeleton" style="width:25%;height:24px;margin-top:8px"></div></div>`)}</div>
     <div class="grid" style="grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);margin-top:20px" id="row1">
@@ -293,6 +294,27 @@ function drawToday(view, T, q) {
     </a>`);
 }
 
+// ---- ⏱ Open back-date locks (as per approval): the soonest deadline first
+async function drawLocks(view, filters) {
+  const box = $("#locks-wrap", view);
+  if (!box) return;
+  let r;
+  try { r = await api.get("/dashboard/backdate-locks", { desk: filters.desk || "all" }); } catch { return; }
+  if (!box.isConnected) return;
+  if (!r.items.length) { mount(box, ""); return; }
+  const day = (iso) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "2-digit", month: "short" });
+  const left = (x) => x.state === "overdue" ? `${-x.days_left} day${x.days_left === -1 ? "" : "s"} overdue` : x.state === "due" ? "Close today" : `${x.days_left} day${x.days_left === 1 ? "" : "s"} left`;
+  mount(box, html`<div class="section-label">⏱ Open back-date locks <span class="pill">${r.items.length}</span></div>
+    <div class="card locks-card"><table class="data"><thead><tr><th>Ticket</th><th>Employee</th><th>Approved by</th><th>Close by</th><th></th></tr></thead>
+    <tbody>${r.items.map((x) => html`<tr class="clickable" data-href="#/tickets/${x.number}" tabindex="0">
+      <td><span class="t-id">${x.number}</span><div class="small muted lk-subj">${x.subject}</div></td>
+      <td>${x.requester}${x.requester_code ? html` <span class="emp-id">${x.requester_code}</span>` : ""}</td>
+      <td>${x.approved_by || html`<span class="muted">—</span>`}${x.note ? html`<div class="small muted">${x.note}</div>` : ""}</td>
+      <td><b>${day(x.until)}</b><div class="small muted">${x.days ? `${x.days} working days` : "set date"}</div></td>
+      <td><span class="lock-pill ${x.state}">${left(x)}</span></td></tr>`)}</tbody></table></div>`);
+  $$("tr[data-href]", box).forEach((tr) => tr.addEventListener("click", () => { location.hash = tr.dataset.href; }));
+}
+
 function isoDaysAgo(n) {
   const d = new Date(); d.setDate(d.getDate() - n);
   return d.toLocaleDateString("en-CA", { timeZone: state.me.timezone });
@@ -339,6 +361,7 @@ async function load(view, quiet = false) {
       "clickable-kpi", html`${H.csat_responses} ratings<span class="kpi-go">See who rated what ${icon("chevRight")}</span>`)}`);
 
   drawToday(view, d.today, q);
+  drawLocks(view, filters);
   trendChart($("#trend", view), d.trend);
   const colors = { P1: "#d92d20", P2: "#ef8a17", P3: "#2f74d6" };
   mount($("#prio", view), d.by_priority.length ? html`<div class="row" style="gap:22px;align-items:center;flex-wrap:nowrap">

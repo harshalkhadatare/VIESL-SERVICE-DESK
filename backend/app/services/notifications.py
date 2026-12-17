@@ -38,6 +38,8 @@ EVENTS = {
     "task_assigned": "Task assigned to you", "task_update": "Task update", "task_submitted": "Task submitted",
     "task_completed": "Task completed", "task_returned": "Task sent back", "task_extension": "Deadline extension",
     "task_due_soon": "Task due soon", "task_overdue": "Task overdue",
+    # ERP back-date locks
+    "backdate_lock_ending": "Back-date access ending", "backdate_lock_due": "Back-date lock to close",
 }
 # Events that are emailed unless the user switched them off in notification_preferences
 DEFAULT_EMAIL_EVENTS = set(EVENTS)

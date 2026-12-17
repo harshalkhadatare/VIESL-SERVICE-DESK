@@ -146,6 +146,8 @@ def run_all_jobs() -> None:
             s2 = run_auto_close(db)
             from app.services.tasks import run_task_reminders
             s3 = run_task_reminders(db)
+            from app.services.backdate_lock import run_lock_reminders
+            s3 = {**s3, **{f"lock_{k}": v for k, v in run_lock_reminders(db).items()}}
             from app.services.push import deliver_pending
             deliver_pending(db)
             sent = deliver_pending_emails(db)
@@ -175,6 +177,8 @@ def run_jobs_once(db: Session) -> dict:
     s2 = run_auto_close(db)
     from app.services.tasks import run_task_reminders
     s3 = run_task_reminders(db)
+    from app.services.backdate_lock import run_lock_reminders
+    s3 = {**s3, **{f"lock_{k}": v for k, v in run_lock_reminders(db).items()}}
     from app.services.push import deliver_pending
     pushed = deliver_pending(db)
     sent = deliver_pending_emails(db)

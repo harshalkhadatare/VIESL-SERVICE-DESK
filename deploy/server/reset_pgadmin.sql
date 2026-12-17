@@ -11,6 +11,7 @@ DELETE FROM ticket_relationships;
 DELETE FROM ticket_watchers;
 DELETE FROM ticket_user_flags;
 DELETE FROM ticket_erp_details;
+DELETE FROM backdate_locks;          -- ⏱ back-date lock timers
 DELETE FROM satisfaction_ratings;
 DELETE FROM sla_tracking;
 DELETE FROM automation_execution_logs;

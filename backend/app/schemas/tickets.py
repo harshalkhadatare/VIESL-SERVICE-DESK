@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
@@ -73,6 +73,11 @@ class StatusChangeIn(StrictIn):
     resolution_notes: str | None = Field(None, max_length=8000)
     root_cause: str | None = Field(None, max_length=4000)
     resolution_type: str | None = Field(None, pattern="^(erp_issue|deletion|master_data)$")
+    # optional ⏱ back-date lock (ERP-IT): N working days (Sundays not counted) or an exact date
+    lock_days: int | None = Field(None, ge=1, le=60)
+    lock_until: date | None = None
+    lock_approved_by: str | None = Field(None, max_length=120)
+    lock_note: str | None = Field(None, max_length=300)
     expected_version: int
 
 
@@ -219,6 +224,7 @@ class TicketDetail(BaseModel):
     root_cause: str | None
     resolution_notes: str | None
     resolution_type: str | None = None     # ERP-IT: erp_issue | deletion | master_data
+    backdate_lock: dict | None = None      # ⏱ ERP back-date lock timer (open one, else the latest)
     created_at: datetime
     updated_at: datetime
     first_response_at: datetime | None

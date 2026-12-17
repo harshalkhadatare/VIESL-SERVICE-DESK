@@ -8,7 +8,7 @@ from app.models.catalog import (  # noqa: F401
     TicketStatus,
 )
 from app.models.ticket import (  # noqa: F401
-    IdempotencyKey, SatisfactionRating, SLATracking, Ticket, TicketAssignment, TicketAttachment, TicketAttachmentBlob,
+    BackdateLock, IdempotencyKey, SatisfactionRating, SLATracking, Ticket, TicketAssignment, TicketAttachment, TicketAttachmentBlob,
     TicketComment,
     TicketErpDetail, TicketHistory, TicketRelationship, TicketSequence, TicketUserFlag, TicketWatcher, UploadChunk,
 )
